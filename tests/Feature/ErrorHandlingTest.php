@@ -67,12 +67,12 @@ final class ErrorHandlingTest extends TestCase
         $this->project->write('routes/web.php', (string) file_get_contents(dirname(__DIR__, 2) . '/routes/web.php'));
         $this->project->migrate();
         $client = $this->client([]);
-        $client->get('/health')->assertOk();
-        // The directory disappears after the application started.
+        // The directory disappears after the application started and before it wrote anything: an open log file
+        // would keep the directory in place on Windows.
         foreach (array_diff(scandir($this->project->root . '/storage/logs') ?: [], ['.', '..']) as $file) {
             unlink($this->project->root . '/storage/logs/' . $file);
         }
-        rmdir($this->project->root . '/storage/logs');
+        self::assertTrue(rmdir($this->project->root . '/storage/logs'));
 
         $client->get('/health')->assertStatus(503)->assertExactJson(['status' => 'unavailable']);
     }
