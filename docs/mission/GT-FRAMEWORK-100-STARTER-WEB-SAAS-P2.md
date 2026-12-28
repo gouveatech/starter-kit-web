@@ -136,3 +136,17 @@
 - Envio automático por e-mail de código de confirmação no primeiro vínculo opcional (`editor`/`viewer`) quando `MAIL_TRANSPORT` estiver habilitado.
 - Comando CLI dedicado para consultar/gerenciar trilha de auditoria administrativa persistida em banco (atualmente ações do Admin vão para o log estruturado via `LoggedResourceRepository`).
 - Listagem e revogação individual de sessões ativas em `/account/security` (requer armazenamento centralizado de índice de sessões por usuário).
+
+---
+
+## 7. Fechamento P2 (`GT-FRAMEWORK-100-P2-FECHAMENTO` — sobre a run `52320489463`)
+
+- **Run analisada:** Workflow run `52320489463` (`11/15` aprovados no commit `2466d3b`).
+- **Causa identificada e corrigida (MySQL e PostgreSQL — `AccountScriptsTest`):**
+  - Em `tests/Feature/AccountScriptsTest.php::testUpgradingFillsQuotedEmptyKeyAndIssuesSetupCodesForOwners()`, o teste criou os usuários no banco configurado por `$project->environment()` (`STARTER_TEST_DB_DRIVER` = `mysql` ou `pgsql`), mas executou `$this->script($project, 'upgrade.php', [], false)` removendo as variáveis `DB_*` do processo sem incluí-las no `.env` temporário. Assim, `upgrade.php` abriu um arquivo SQLite vazio e não encontrou `legacy@example.test`. Além disso, `$opened->migrate()` não reiniciava as tabelas de servidor antes do teste.
+  - **Correção (`fb5b2f1`):** Propagadas as chaves `DB_*` de `$project->environment()` para o `.env` temporário e chamado `$project->migrate()` antes do provisionamento de `legacy@example.test` e `editor@example.test`.
+- **Investigação de PHP 8.3 Ubuntu e PHP 8.1 Windows (`/login/verify` retornando HTTP 500):**
+  - Não reproduzida localmente após execuções completas em todas as versões locais disponíveis: PHP `8.1.25` (`183/183`, `1047` asserções + `AccountScriptsTest` `4/4` pós-correção), PHP `8.3.30` (`183/183` + 5 execuções seguidas de `/login/verify` em `TwoFactorTest` `25/25` + `AccountScriptsTest` `4/4` pós-correção) e PHP `8.5.13` (`AccountScriptsTest` + `TwoFactorTest` `25/25`, PHPStan `max` sem erros e `composer lint` limpo). Também validado o teste de GC forçado de sessão (`session.gc_divisor = 1`) em 20 ciclos sem HTTP 500.
+  - Sem acesso ao log remoto dos jobs da run `52320489463` neste ambiente (`gh` ausente, API REST do repositório privado retorna `404` sem token), a causa da falha intermitente em `/login/verify` nos dois jobs permanece **não reproduzida / `NÃO VERIFICADA`** localmente.
+- **Commit funcional entregue:** `fb5b2f1db56aaad930c9058937d1d4f35e7417b0` (`test(scripts): preserve database settings in upgrade test env`).
+- **Estado da CI para `fb5b2f1`:** **`BLOQUEADO`** para consulta automática neste ambiente (`gh=False`, repositório privado sem token autenticado); pendente de confirmação externa na UI/CLI autenticada do GitHub Actions antes da verificação cruzada final pelo Claudinho.
