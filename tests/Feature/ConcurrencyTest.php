@@ -47,6 +47,26 @@ final class ConcurrencyTest extends HttpTestCase
         self::assertSame(3, $this->race('limit', 'synthetic-bucket', 0));
     }
 
+    public function testAnExpiredAttemptWindowResetsCleanlyUnderConcurrency(): void
+    {
+        $expired = hash('sha256', 'synthetic-expired-bucket');
+        $otherExpired = hash('sha256', 'synthetic-other-expired');
+        $this->database()->table('auth_attempts')->insert([
+            'bucket' => $expired,
+            'attempts' => 99,
+            'window_start' => time() - 1000,
+        ]);
+        $this->database()->table('auth_attempts')->insert([
+            'bucket' => $otherExpired,
+            'attempts' => 50,
+            'window_start' => time() - 1000,
+        ]);
+
+        self::assertSame(3, $this->race('limit', 'synthetic-expired-bucket', 0));
+        self::assertSame(1, $this->total('auth_attempts'));
+        self::assertSame(1, $this->total('auth_attempts', 'bucket = ? AND attempts = 6', [$expired]));
+    }
+
     /** How many of the competing processes succeeded. */
     private function race(string $operation, string $argument, int $userId): int
     {
