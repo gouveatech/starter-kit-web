@@ -5,7 +5,7 @@ declare(strict_types=1);
 /*
  * One competing request of ConcurrencyTest, in its own process and database connection:
  * php tests/concurrency-worker.php <project root> <operation> <argument> <user id> <start time>
- * Prints 1 when it won and 0 when it was refused.
+ * Ends its output with won=1 when it won and won=0 when it was refused.
  */
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -33,4 +33,5 @@ $won = match ($operation) {
     'limit' => $limiter->acquire($argument),
     default => throw new InvalidArgumentException('Unknown operation.'),
 };
-fwrite(STDOUT, $won ? '1' : '0');
+// Marked: a PHP installation may print its own start up warnings on the same stream.
+fwrite(STDOUT, 'won=' . ($won ? '1' : '0'));

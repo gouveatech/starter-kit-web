@@ -73,8 +73,8 @@ final class ConcurrencyTest extends HttpTestCase
         foreach ($processes as $output => $process) {
             proc_close($process);
             $answer = (string) file_get_contents($output);
-            self::assertContains($answer, ['0', '1'], $answer);
-            $won += (int) $answer;
+            self::assertSame(1, preg_match('/won=([01])\z/', $answer, $match), $answer);
+            $won += (int) ($match[1] ?? 0);
         }
 
         return $won;
