@@ -11,6 +11,8 @@ declare(strict_types=1);
  * Works on a new directory under the system temporary directory, which it removes at the end.
  */
 $source = dirname(__DIR__);
+// The same RFC 6238 code an authenticator application would show.
+require $source . '/app/Security/Totp.php';
 $composer = $argv[1] ?? getenv('COMPOSER_BINARY');
 if (!is_string($composer) || !is_file($composer)) {
     fwrite(STDERR, "Give the path of composer.phar: php tools/consumer-check.php /path/to/composer.phar\n");
@@ -25,7 +27,7 @@ $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
 // The settings of this machine must not reach the installation under test.
 $environment = array_filter(
     getenv(),
-    static fn (string $name): bool => preg_match('/\A(?:APP|LOG|DB|AUTH|SESSION|SECURITY)_/', $name) !== 1,
+    static fn (string $name): bool => preg_match('/\A(?:APP|LOG|DB|AUTH|SESSION|SECURITY|MAIL|SMTP)_/', $name) !== 1,
     ARRAY_FILTER_USE_KEY,
 );
 
@@ -101,6 +103,7 @@ try {
     run([PHP_BINARY, 'scripts/create-env.php'], $app, $log, $environment);
     $settings = (string) file_get_contents($app . '/.env');
     check(preg_match('/^AUTH_RATE_LIMIT_KEY=[a-f0-9]{64}$/m', $settings) === 1, '.env created with its own secret');
+    check(preg_match('#^APP_ENCRYPTION_KEY=[A-Za-z0-9+/]{43}=$#m', $settings) === 1, '.env created with its own encryption key');
     run([PHP_BINARY, 'scripts/migrate.php'], $app, $log, $environment);
     $password = bin2hex(random_bytes(12));
     run(
@@ -158,17 +161,61 @@ try {
     check($request('/admin')[0] === 302 || $request('/admin')[0] === 303, 'admin needs a session');
     $signIn = $request('/login', ['_token' => $token, 'email' => 'owner@acme.example.test', 'password' => $password]);
     check($signIn[0] === 303, 'sign in accepted');
+    check($request('/admin')[0] === 303, 'the owner must set up two step verification first');
+    $csrf = static function (string $page): string {
+        check(preg_match('/name="_token" value="([^"]+)"/', $page, $match) === 1, 'form with a CSRF token');
+
+        return $match[1] ?? '';
+    };
+    [$code, $page] = $request('/account/security');
+    check($code === 200, 'account security page opens');
+    [$code, $setup] = $request('/account/security/2fa/start', ['_token' => $csrf($page), 'password' => $password]);
+    check($code === 200 && str_contains($setup, '<svg'), 'QR code shown');
+    check(preg_match('#<code class="secret">([A-Z2-7 ]+)</code>#', $setup, $match) === 1, 'key shown for typing');
+    $secret = str_replace(' ', '', $match[1] ?? '');
+    [$code, $codes] = $request('/account/security/2fa/confirm', [
+        '_token' => $csrf($setup),
+        'code' => App\Security\Totp::code($secret, App\Security\Totp::step(time())),
+    ]);
+    check($code === 200 && preg_match('/[A-Z2-7]{4}(?:-[A-Z2-7]{4}){3}/', $codes, $match) === 1, 'recovery codes shown');
+    $recoveryCode = $match[0] ?? '';
     [$code, $admin] = $request('/admin');
     check($code === 200 && str_contains($admin, 'Visão geral'), 'admin area opens');
+    check($request('/account/security')[0] === 200, 'account security page still opens');
     check($request('/admin/projects')[0] === 200, 'tenant resource lists');
     check($request('/admin-assets/stylesheet')[0] === 200, 'admin stylesheet served');
     check($request('/.env')[0] === 404, '.env is not served');
+
+    [$code, $page] = $request('/account/security');
+    check($request('/logout', ['_token' => $csrf($page)])[0] === 303, 'sign out');
+    $form = $request('/login')[1];
+    $signIn = $request('/login', ['_token' => $csrf($form), 'email' => 'owner@acme.example.test', 'password' => $password]);
+    check($signIn[0] === 303 && $request('/admin')[0] === 303, 'password alone does not open the admin');
+    $challenge = $request('/login/verify')[1];
+    check($request('/login/verify', ['_token' => $csrf($challenge), 'code' => $recoveryCode])[0] === 303, 'recovery code accepted');
+    check($request('/account/security')[0] === 200, 'signed in after the second factor');
+
+    curl_setopt($curl, CURLOPT_COOKIELIST, 'ALL');
+    $forgot = $request('/password/forgot')[1];
+    check($request('/password/forgot', ['_token' => $csrf($forgot), 'email' => 'owner@acme.example.test'])[0] === 200, 'recovery requested');
+    run([PHP_BINARY, 'scripts/send-mail.php'], $app, $log, $environment);
+    $messages = glob($app . '/storage/mail/*.eml') ?: [];
+    check(count($messages) === 1, 'message written by the file transport');
+    $message = quoted_printable_decode((string) file_get_contents($messages[0] ?? ''));
+    check(preg_match('#/password/reset\?token=([A-Za-z0-9_-]{43})#', $message, $match) === 1, 'message has the link');
+    $resetToken = $match[1] ?? '';
+    check($request('/password/reset?token=' . $resetToken)[0] === 303, 'link accepted');
+    $reset = $request('/password/reset')[1];
+    $password2 = bin2hex(random_bytes(12));
+    $changed = $request('/password/reset', ['_token' => $csrf($reset), 'new_password' => $password2, 'new_password_confirmation' => $password2]);
+    check($changed[0] === 303, 'password replaced');
 
     $logs = (string) file_get_contents($work . '/server.log');
     foreach (glob($app . '/storage/logs/*.log') ?: [] as $file) {
         $logs .= (string) file_get_contents($file);
     }
-    check(!str_contains($logs, $password), 'password not logged');
+    check(!str_contains($logs, $password) && !str_contains($logs, $password2), 'passwords not logged');
+    check(!str_contains($logs, $secret) && !str_contains($logs, $recoveryCode), 'second factor secrets not logged');
     fwrite(STDOUT, "Consumer check passed.\n");
 } catch (Throwable $failure) {
     fwrite(STDERR, 'FAILED: ' . $failure->getMessage() . "\n");
