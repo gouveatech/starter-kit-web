@@ -131,7 +131,7 @@ final class TemporaryProject
             return;
         }
         $connection = Project::open($this->root, new Environment($this->environment()))->database()->connection();
-        foreach (['auth_attempts', 'projects', 'users', 'tenants', 'gouveatech_schema_migrations'] as $table) {
+        foreach (['auth_attempts', 'projects_gone', 'projects', 'users', 'tenants', 'gouveatech_schema_migrations'] as $table) {
             $connection->executeStatement('DROP TABLE IF EXISTS ' . $table);
         }
     }
