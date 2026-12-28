@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1888a95c0a31e176f68e8b7f364ce2a3",
+    "content-hash": "1ce2688ffb32dce2a3098a0adc73a6bd",
     "packages": [
         {
             "name": "gouveatech/admin",
@@ -558,6 +558,66 @@
             "time": "2026-12-20T22:11:36+00:00"
         },
         {
+            "name": "gouveatech/encryption",
+            "version": "v0.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/gouveatech/encryption.git",
+                "reference": "100595453ef1725695bb3bb49594e8456de6de80"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/gouveatech/encryption/zipball/100595453ef1725695bb3bb49594e8456de6de80",
+                "reference": "100595453ef1725695bb3bb49594e8456de6de80",
+                "shasum": ""
+            },
+            "require": {
+                "ext-hash": "*",
+                "php": ">=8.1 <8.6"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.5"
+            },
+            "suggest": {
+                "ext-openssl": "Required only for the optional AES-256-GCM algorithm",
+                "ext-sodium": "Required for the primary algorithm, XChaCha20-Poly1305"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "GouveaTech\\Encryption\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)"
+            ],
+            "authors": [
+                {
+                    "name": "Angelo Gouvea",
+                    "homepage": "https://github.com/gouveatech"
+                }
+            ],
+            "description": "Authenticated symmetric encryption (AEAD) with versioned envelopes, authenticated context and key rotation for the GouveaTech PHP Framework.",
+            "homepage": "https://github.com/gouveatech/encryption",
+            "keywords": [
+                "XChaCha20-Poly1305",
+                "aead",
+                "aes-256-gcm",
+                "encryption",
+                "envelope",
+                "key-rotation",
+                "security"
+            ],
+            "support": {
+                "issues": "https://github.com/gouveatech/encryption/issues",
+                "security": "https://github.com/gouveatech/encryption/security/policy",
+                "source": "https://github.com/gouveatech/encryption"
+            },
+            "time": "2026-12-28T02:59:02+00:00"
+        },
+        {
             "name": "gouveatech/form-builder",
             "version": "v0.1.1",
             "source": {
@@ -857,6 +917,67 @@
             "time": "2026-12-20T11:56:26+00:00"
         },
         {
+            "name": "gouveatech/mailer",
+            "version": "v0.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/gouveatech/mailer.git",
+                "reference": "5b88794c328971bae2b24f396d58b5156a0ea19a"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/gouveatech/mailer/zipball/5b88794c328971bae2b24f396d58b5156a0ea19a",
+                "reference": "5b88794c328971bae2b24f396d58b5156a0ea19a",
+                "shasum": ""
+            },
+            "require": {
+                "ext-openssl": "*",
+                "php": "^8.1"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0"
+            },
+            "suggest": {
+                "ext-intl": "Needed only for addresses with internationalized (non-ASCII) domain names."
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "GouveaTech\\Mailer\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)"
+            ],
+            "authors": [
+                {
+                    "name": "Angelo Gouvêa",
+                    "homepage": "https://github.com/gouveatech"
+                }
+            ],
+            "description": "A secure, lightweight and framework-agnostic PHP mailer with SMTP transport, TLS, HTML and plain-text messages, attachments, MIME encoding and structured delivery errors. Built for reliable transactional email without runtime package dependencies.",
+            "homepage": "https://github.com/gouveatech/mailer",
+            "keywords": [
+                "STARTTLS",
+                "attachments",
+                "email",
+                "mail",
+                "mailer",
+                "mime",
+                "smtp",
+                "tls",
+                "transactional-email"
+            ],
+            "support": {
+                "issues": "https://github.com/gouveatech/mailer/issues",
+                "security": "https://github.com/gouveatech/mailer/security/policy",
+                "source": "https://github.com/gouveatech/mailer"
+            },
+            "time": "2026-12-28T03:27:51+00:00"
+        },
+        {
             "name": "gouveatech/multitenant",
             "version": "v0.1.0",
             "source": {
@@ -1034,6 +1155,65 @@
                 "source": "https://github.com/gouveatech/persistence"
             },
             "time": "2026-12-21T20:55:32+00:00"
+        },
+        {
+            "name": "gouveatech/qrcode",
+            "version": "v0.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/gouveatech/qrcode.git",
+                "reference": "8ffae19bb75020df2a6c40c4f00c971f5dcd03f4"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/gouveatech/qrcode/zipball/8ffae19bb75020df2a6c40c4f00c971f5dcd03f4",
+                "reference": "8ffae19bb75020df2a6c40c4f00c971f5dcd03f4",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.1"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0"
+            },
+            "suggest": {
+                "ext-zlib": "Smaller PNG files; without it PngRenderer writes uncompressed image data"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "GouveaTech\\QrCode\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)"
+            ],
+            "authors": [
+                {
+                    "name": "Angelo Gouvêa",
+                    "homepage": "https://github.com/gouveatech"
+                }
+            ],
+            "description": "A lightweight, framework-agnostic PHP QR Code generation library with configurable error correction, automatic version selection, SVG and PNG output, and zero runtime package dependencies.",
+            "homepage": "https://github.com/gouveatech/qrcode",
+            "keywords": [
+                "barcode",
+                "framework-agnostic",
+                "generator",
+                "png",
+                "qr",
+                "qr-code",
+                "qrcode",
+                "svg"
+            ],
+            "support": {
+                "issues": "https://github.com/gouveatech/qrcode/issues",
+                "security": "https://github.com/gouveatech/qrcode/security/policy",
+                "source": "https://github.com/gouveatech/qrcode"
+            },
+            "time": "2026-12-28T03:09:17+00:00"
         },
         {
             "name": "gouveatech/security",
@@ -3577,6 +3757,7 @@
     "platform": {
         "php": ">=8.1 <8.6",
         "ext-mbstring": "*",
+        "ext-openssl": "*",
         "ext-pdo": "*",
         "ext-session": "*"
     },
