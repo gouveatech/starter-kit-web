@@ -194,7 +194,10 @@ final class FrontControllerTest extends TestCase
             [0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']],
             $pipes,
             $this->project->root,
-            ['AUTH_RATE_LIMIT_KEY' => ApplicationTestCase::SYNTHETIC_KEY] + array_diff_key(
+            [
+                'AUTH_RATE_LIMIT_KEY' => ApplicationTestCase::SYNTHETIC_KEY,
+                'APP_ENCRYPTION_KEY' => ApplicationTestCase::SYNTHETIC_ENCRYPTION_KEY,
+            ] + array_diff_key(
                 getenv(),
                 ['APP_ENV' => 1, 'APP_DEBUG' => 1, 'APP_NAME' => 1, 'LOG_CHANNEL' => 1, 'LOG_LEVEL' => 1],
             ),

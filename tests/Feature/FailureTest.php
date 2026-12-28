@@ -116,13 +116,13 @@ final class FailureTest extends TestCase
         $accounts = $project->accounts();
         $accounts->createUser(
             $accounts->tenant('aurora', 'Aurora'),
-            'Owner',
-            'owner@aurora.example.test',
+            'Editor',
+            'editor@aurora.example.test',
             'synthetic-password-42',
-            'owner',
+            'editor',
         );
         $browser = $this->server->browser();
-        self::assertSame(303, $browser->signIn('owner@aurora.example.test', 'synthetic-password-42')->status);
+        self::assertSame(303, $browser->signIn('editor@aurora.example.test', 'synthetic-password-42')->status);
         $project->database()->connection()->executeStatement('ALTER TABLE projects RENAME TO projects_gone');
         unset($project, $accounts);
         gc_collect_cycles();

@@ -100,6 +100,7 @@ final class TemporaryProject
     {
         $environment = [
             'AUTH_RATE_LIMIT_KEY' => ApplicationTestCase::SYNTHETIC_KEY,
+            'APP_ENCRYPTION_KEY' => ApplicationTestCase::SYNTHETIC_ENCRYPTION_KEY,
             'APP_ENV' => 'local',
             'SESSION_SECURE_COOKIE' => 'false',
         ];
@@ -131,7 +132,7 @@ final class TemporaryProject
             return;
         }
         $connection = Project::open($this->root, new Environment($this->environment()))->database()->connection();
-        foreach (['auth_attempts', 'projects_gone', 'projects', 'users', 'tenants', 'gouveatech_schema_migrations'] as $table) {
+        foreach (['mail_outbox', 'password_resets', 'recovery_codes', 'user_two_factor', 'auth_attempts', 'projects_gone', 'projects', 'users', 'tenants', 'gouveatech_schema_migrations'] as $table) {
             $connection->executeStatement('DROP TABLE IF EXISTS ' . $table);
         }
     }

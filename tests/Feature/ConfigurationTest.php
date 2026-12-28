@@ -28,10 +28,13 @@ final class ConfigurationTest extends ApplicationTestCase
     public function testDefaultsAreSafeWithoutAnyVariable(): void
     {
         $this->project = new TemporaryProject();
-        // Nothing but the secret, which has no default on purpose.
+        // Nothing but the two secrets, which have no default on purpose.
         $application = WebApplication::create(
             $this->project->root,
-            new Environment(['AUTH_RATE_LIMIT_KEY' => ApplicationTestCase::SYNTHETIC_KEY]),
+            new Environment([
+                'AUTH_RATE_LIMIT_KEY' => ApplicationTestCase::SYNTHETIC_KEY,
+                'APP_ENCRYPTION_KEY' => ApplicationTestCase::SYNTHETIC_ENCRYPTION_KEY,
+            ]),
         );
         $configuration = $application->configuration();
 

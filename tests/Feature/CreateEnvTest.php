@@ -14,11 +14,11 @@ final class CreateEnvTest extends TestCase
     {
         $project = new TemporaryProject();
         try {
-            $project->write('.env.example', "APP_ENV=production\nAUTH_RATE_LIMIT_KEY=\n");
+            $project->write('.env.example', "APP_ENV=production\nAUTH_RATE_LIMIT_KEY=\nAPP_ENCRYPTION_KEY=\n");
 
             self::assertSame(0, $this->runScript($project));
             self::assertMatchesRegularExpression(
-                '/\\AAPP_ENV=production\nAUTH_RATE_LIMIT_KEY=[a-f0-9]{64}\n\\z/',
+                '#\\AAPP_ENV=production\nAUTH_RATE_LIMIT_KEY=[a-f0-9]{64}\nAPP_ENCRYPTION_KEY=[A-Za-z0-9+/]{43}=\n\\z#',
                 (string) file_get_contents($project->root . '/.env'),
             );
 

@@ -19,6 +19,9 @@ abstract class ApplicationTestCase extends TestCase
     /** @var list<WebApplication> */
     private array $applications = [];
 
+    /** 32 synthetic bytes, never a real key. */
+    public const SYNTHETIC_ENCRYPTION_KEY = 'c3ludGhldGljLWVuY3J5cHRpb24ta2V5LTAxMjM0NSE=';
+
     private static ?TemporaryProject $migrated = null;
 
     public static function tearDownAfterClass(): void
@@ -35,6 +38,7 @@ abstract class ApplicationTestCase extends TestCase
             self::$migrated = new TemporaryProject();
             $project = \App\Console\Project::open(self::$migrated->root, new Environment([
                 'AUTH_RATE_LIMIT_KEY' => self::SYNTHETIC_KEY,
+                'APP_ENCRYPTION_KEY' => self::SYNTHETIC_ENCRYPTION_KEY,
             ]));
             $project->migrate();
         }
@@ -52,6 +56,7 @@ abstract class ApplicationTestCase extends TestCase
         // Tests log to stderr only from "critical" up, so expected failures do not fill storage/logs.
         $application = $bootstrap(new Environment($environment + [
             'AUTH_RATE_LIMIT_KEY' => self::SYNTHETIC_KEY,
+            'APP_ENCRYPTION_KEY' => self::SYNTHETIC_ENCRYPTION_KEY,
             'DB_DATABASE' => self::database(),
             'LOG_CHANNEL' => 'stderr',
             'LOG_LEVEL' => 'critical',

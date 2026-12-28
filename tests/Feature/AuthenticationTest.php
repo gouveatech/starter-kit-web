@@ -28,7 +28,7 @@ final class AuthenticationTest extends HttpTestCase
         $browser = $this->server->browser();
         $form = $browser->get('/login');
         $before = $browser->cookie('gtsession');
-        $response = $browser->submit($form, '/login', ['email' => ' Owner@Aurora.example.test ', 'password' => self::PASSWORD]);
+        $response = $browser->submit($form, '/login', ['email' => ' Editor@Aurora.example.test ', 'password' => self::PASSWORD]);
 
         self::assertSame(303, $response->status);
         self::assertNotNull($before);
@@ -74,7 +74,7 @@ final class AuthenticationTest extends HttpTestCase
     {
         $browser = $this->server->browser();
         $old = $browser->token($browser->get('/login'), '/login');
-        $browser->signIn('owner@aurora.example.test', self::PASSWORD);
+        $browser->signIn('editor@aurora.example.test', self::PASSWORD);
 
         self::assertSame(403, $browser->post('/logout', ['_token' => $old])->status);
         self::assertSame(200, $browser->get('/admin')->status);
