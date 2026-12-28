@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Accounts\Accounts;
 use App\Auth\DatabaseRateLimiter;
+use App\Auth\TwoFactor\TwoFactor;
 use App\Auth\User;
 use App\Auth\UserRepository;
 use App\Http\CsrfTokens;
@@ -29,6 +30,7 @@ final class AccountController
         private readonly Accounts $accounts,
         private readonly AuthenticationServiceInterface $authentication,
         private readonly DatabaseRateLimiter $limiter,
+        private readonly TwoFactor $twoFactor,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -56,6 +58,12 @@ final class AccountController
         $bucket = 'password|' . $user->id;
         if (!$this->limiter->acquire($bucket)) {
             return $this->page($request, $user, 'Muitas tentativas. Tente mais tarde.', 429);
+        }
+        $code = $body['code'] ?? null;
+        if ($this->twoFactor->isEnabled($user->id)
+            && (!is_string($code) || strlen($code) > 64 || $this->twoFactor->verify($user->id, $code) === null)
+        ) {
+            return $this->page($request, $user, 'Código inválido ou já utilizado.', 422);
         }
         try {
             $changed = $this->accounts->changePassword($user, $current, $new);
@@ -91,6 +99,7 @@ final class AccountController
             'email' => $user->email,
             'tenant' => $user->tenantName,
             'role' => $user->role,
+            'twoFactor' => $this->twoFactor->isEnabled($user->id),
             'error' => $error,
         ], $status);
     }

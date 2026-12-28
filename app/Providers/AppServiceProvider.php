@@ -10,6 +10,13 @@ use App\Admin\AdminFactory;
 use App\Admin\ProjectRepository;
 use App\Auth\AccessProvider;
 use App\Auth\DatabaseRateLimiter;
+use App\Auth\LoginState;
+use App\Auth\Recovery\DatabaseResetTokenStore;
+use App\Auth\Recovery\OutboxDelivery;
+use App\Auth\TwoFactor\Policy;
+use App\Auth\TwoFactor\Reauthentication;
+use App\Auth\TwoFactor\TwoFactor;
+use App\Auth\UserLookup;
 use App\Auth\UserRepository;
 use App\Bootstrap\BootstrapException;
 use App\Bootstrap\Settings;
@@ -20,11 +27,20 @@ use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\LogoutController;
+use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\SecondFactorController;
+use App\Http\Controllers\SecurityController;
+use App\Mail\MailSettings;
+use App\Mail\Outbox;
+use App\Security\SecretBox;
 use App\Services\HealthCheck;
 use GouveaTech\Authentication\Contract\AuthenticationContextResolverInterface;
 use GouveaTech\Authentication\Contract\AuthenticationRateLimiterInterface;
 use GouveaTech\Authentication\Contract\CredentialVerifierInterface;
+use GouveaTech\Authentication\Contract\PasswordRecoveryDeliveryInterface;
+use GouveaTech\Authentication\Contract\PasswordRecoveryServiceInterface;
+use GouveaTech\Authentication\Contract\PasswordResetTokenStoreInterface;
 use GouveaTech\Authentication\Contract\UserProviderInterface;
 use GouveaTech\Authorization\Authorization\AuthorizationManager;
 use GouveaTech\Authorization\Authorization\AuthorizationTenantMode;
@@ -112,6 +128,65 @@ final class AppServiceProvider implements ServiceProvider
             Lifetime::SCOPED,
         );
 
+        $policy = Policy::from($configuration->string('auth.two_factor_required_roles') ?? '', array_keys($roles));
+        $challenge = Settings::requireInteger($configuration, 'auth.challenge_seconds', 30, 3600);
+        $secrets = SecretBox::from($configuration);
+        $mail = MailSettings::from($configuration);
+        $name = $configuration->string('app.name') ?? 'Application';
+
+        $container->instance(Policy::class, $policy);
+        $container->instance(SecretBox::class, $secrets);
+        $container->instance(MailSettings::class, $mail);
+        $container->instance(LoginState::class, new LoginState($challenge));
+        $container->factory(
+            UserLookup::class,
+            static fn (Container $c): UserLookup => self::service($c, UserRepository::class),
+            Lifetime::SCOPED,
+        );
+        $container->factory(
+            TwoFactor::class,
+            static fn (Container $c): TwoFactor => new TwoFactor(self::service($c, Database::class), $secrets),
+            Lifetime::SCOPED,
+        );
+        $container->factory(
+            Reauthentication::class,
+            static fn (Container $c): Reauthentication => new Reauthentication(
+                self::service($c, CredentialVerifierInterface::class),
+                self::service($c, TwoFactor::class),
+                self::service($c, DatabaseRateLimiter::class),
+            ),
+            Lifetime::SCOPED,
+        );
+        // The ports of GouveaTech Authentication password recovery.
+        $container->factory(
+            PasswordResetTokenStoreInterface::class,
+            static fn (Container $c): PasswordResetTokenStoreInterface
+                => new DatabaseResetTokenStore(self::service($c, Database::class)),
+            Lifetime::SCOPED,
+        );
+        $container->factory(
+            PasswordRecoveryDeliveryInterface::class,
+            static fn (Container $c): PasswordRecoveryDeliveryInterface
+                => new OutboxDelivery(new Outbox(self::service($c, Database::class), $secrets), $mail, $name),
+            Lifetime::SCOPED,
+        );
+        // Requests for a reset link are limited per client address as well as per account.
+        $container->factory(
+            PasswordController::class,
+            static fn (Container $c): PasswordController => new PasswordController(
+                self::service($c, \GouveaTech\Mvc\Controller\ControllerResponder::class),
+                self::service($c, \GouveaTech\Http\Factory\ResponseFactory::class),
+                self::service($c, PasswordRecoveryServiceInterface::class),
+                $mail,
+                new DatabaseRateLimiter(self::service($c, Database::class), $perAddress, $decay),
+                $configuration,
+                self::service($c, LoggerInterface::class),
+            ),
+            Lifetime::SCOPED,
+        );
+
+        $container->bind(SecondFactorController::class);
+        $container->bind(SecurityController::class);
         $container->bind(ProjectRepository::class);
         $container->bind(AdminContextResolver::class);
         $container->bind(AdminFactory::class);
@@ -129,6 +204,10 @@ final class AppServiceProvider implements ServiceProvider
                 self::service($c, \GouveaTech\Http\Factory\ResponseFactory::class),
                 self::service($c, \GouveaTech\Authentication\Contract\AuthenticationServiceInterface::class),
                 new DatabaseRateLimiter(self::service($c, Database::class), $perAddress, $decay),
+                self::service($c, UserRepository::class),
+                self::service($c, TwoFactor::class),
+                self::service($c, Policy::class),
+                self::service($c, LoginState::class),
                 self::service($c, LoggerInterface::class),
             ),
             Lifetime::SCOPED,

@@ -11,7 +11,7 @@ $text = static function (string $key) use ($context): string {
 $error = $context->get('error');
 $context->section('title', 'Minha conta');
 ?>
-<nav><a href="/admin">Painel</a> <a href="/reports">Relatórios</a></nav>
+<nav><a href="/admin">Painel</a> <a href="/reports">Relatórios</a> <a href="/account/security">Segurança da conta</a></nav>
 <h1>Minha conta</h1>
 <dl>
     <dt>Nome</dt><dd><?= $text('name') ?></dd>
@@ -32,6 +32,10 @@ $context->section('title', 'Minha conta');
     <input id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="12" required>
     <label for="new_password_confirmation">Repita a nova senha</label>
     <input id="new_password_confirmation" name="new_password_confirmation" type="password" autocomplete="new-password" required>
+<?php if ($context->get('twoFactor') === true) : ?>
+    <label for="code">Código do autenticador ou de recuperação</label>
+    <input id="code" name="code" type="text" autocomplete="one-time-code" maxlength="32" required>
+<?php endif; ?>
     <button type="submit">Trocar a senha</button>
 </form>
 <h2>Sair</h2>

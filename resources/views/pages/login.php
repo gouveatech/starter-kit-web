@@ -19,3 +19,4 @@ $context->section('title', 'Entrar');
     <input id="password" name="password" type="password" autocomplete="current-password" required>
     <button type="submit">Entrar</button>
 </form>
+<p><a href="/password/forgot">Esqueci minha senha</a></p>

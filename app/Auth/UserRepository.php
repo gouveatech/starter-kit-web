@@ -74,6 +74,12 @@ final class UserRepository implements UserProviderInterface, UserLookup
         ) === 1;
     }
 
+    /** Ends every session of the account, and any password reset link, by moving to a new credential version. */
+    public function advanceVersion(int $id): void
+    {
+        $this->database->connection()->executeStatement('UPDATE users SET version = version + 1 WHERE id = ?', [$id]);
+    }
+
     /** @param array<array-key, mixed>|null $row */
     private function user(?array $row): ?User
     {

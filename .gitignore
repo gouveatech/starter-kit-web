@@ -7,4 +7,5 @@
 /storage/database/*
 !/storage/sessions/.gitkeep
 !/storage/database/.gitkeep
+/storage/mail/
 /.gt-agentes/

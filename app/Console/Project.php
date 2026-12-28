@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Console;
 
 use App\Accounts\Accounts;
+use App\Auth\TwoFactor\TwoFactor;
 use App\Auth\UserRepository;
 use App\Bootstrap\EnvironmentLoader;
 use App\Bootstrap\Settings;
 use App\Database\Database;
 use App\Database\DatabaseConfiguration;
+use App\Mail\MailSettings;
+use App\Mail\Outbox;
 use App\Providers\AppServiceProvider;
+use App\Security\SecretBox;
 use GouveaTech\Authentication\Credential\SecurityPasswordCredentialVerifier;
 use GouveaTech\Core\Config\ConfigRepository;
 use GouveaTech\Core\Environment\Environment;
@@ -67,6 +71,37 @@ final class Project
             array_keys(AppServiceProvider::roles($this->configuration)),
             Settings::requireInteger($this->configuration, 'auth.minimum_password_length', 8, 64),
         );
+    }
+
+    public function twoFactor(): TwoFactor
+    {
+        return new TwoFactor($this->database(), SecretBox::from($this->configuration));
+    }
+
+    /** Removes the second factor of an account and ends its sessions. False when there is no such account. */
+    public function resetSecondFactor(string $email): bool
+    {
+        $database = $this->database();
+        $users = new UserRepository($database);
+        $user = $users->retrieveByCredentials($email, \App\Auth\User::CONTEXT);
+        if ($user === null) {
+            return false;
+        }
+        $id = (int) $user->authenticationIdentifier();
+        $this->twoFactor()->disable($id);
+        $users->advanceVersion($id);
+
+        return true;
+    }
+
+    public function outbox(): Outbox
+    {
+        return new Outbox($this->database(), SecretBox::from($this->configuration));
+    }
+
+    public function mail(): MailSettings
+    {
+        return MailSettings::from($this->configuration);
     }
 
     private function runner(): MigrationRunner

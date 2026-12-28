@@ -7,4 +7,6 @@ return [
     // Safe defaults: without configuration, the application runs as production and without debug.
     'environment' => 'production',
     'debug' => false,
+    // The public address, used in links sent by e-mail.
+    'url' => '',
 ];

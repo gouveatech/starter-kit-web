@@ -201,7 +201,10 @@ final class WebApplication implements RequestHandlerInterface
             );
         }
 
-        return new AuthenticationConfiguration($key);
+        return new AuthenticationConfiguration(
+            $key,
+            Settings::requireInteger($configuration, 'auth.recovery_token_seconds', 60, 86400),
+        );
     }
 
     /** @return Closure(Router, Container, ConfigRepository): void */

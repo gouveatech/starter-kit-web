@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http;
 
 use App\Auth\ApplicationContext;
+use App\Http\Middleware\SecondFactorGate;
 use GouveaTech\Authentication\Http\AuthenticationMiddleware;
 use GouveaTech\Authorization\Contract\AuthorizationManagerInterface;
 use GouveaTech\Authorization\Http\AuthenticationAuthorizationRequestResolver;
@@ -35,8 +36,32 @@ final class Protection
     ) {
     }
 
-    /** Sends visitors without a valid session to /login. */
-    public function authenticated(): AuthenticationMiddleware
+    /**
+     * Sends visitors without a valid session to /login, and accounts that must still configure their second factor
+     * to /account/security. Use this for every private route.
+     */
+    public function authenticated(): SecondFactorGate
+    {
+        return $this->gate(true);
+    }
+
+    /** Only for the pages that configure the second factor and for signing out. */
+    public function signedIn(): SecondFactorGate
+    {
+        return $this->gate(false);
+    }
+
+    private function gate(bool $enforceEnrollment): SecondFactorGate
+    {
+        return new SecondFactorGate(
+            $this->authentication(),
+            $this->container,
+            $this->responses,
+            $enforceEnrollment,
+        );
+    }
+
+    private function authentication(): AuthenticationMiddleware
     {
         return new AuthenticationMiddleware(
             $this->container,

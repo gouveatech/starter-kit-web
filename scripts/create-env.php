@@ -23,6 +23,11 @@ if ($contents === null || $count !== 1) {
     fwrite(STDERR, "The .env.example file must declare an empty AUTH_RATE_LIMIT_KEY.\n");
     exit(1);
 }
+$contents = preg_replace('/^APP_ENCRYPTION_KEY=\r?$/m', 'APP_ENCRYPTION_KEY=' . base64_encode(random_bytes(32)), $contents, 1, $count);
+if ($contents === null || $count !== 1) {
+    fwrite(STDERR, "The .env.example file must declare an empty APP_ENCRYPTION_KEY.\n");
+    exit(1);
+}
 // The file holds a secret, so it is created readable by its owner only.
 umask(0077);
 $file = @fopen($path, 'x');

@@ -10,4 +10,10 @@ return [
     'max_attempts_per_address' => 30,
     'decay_seconds' => 900,
     'minimum_password_length' => 12,
+    // Roles that must use two step verification, separated by commas. "owner" is always included.
+    'two_factor_required_roles' => '',
+    // How long the second step of the sign in waits after the password.
+    'challenge_seconds' => 300,
+    // How long a password reset link works.
+    'recovery_token_seconds' => 3600,
 ];
