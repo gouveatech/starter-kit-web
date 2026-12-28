@@ -15,4 +15,17 @@ STARTER_TEST_DB_DRIVER=mysql STARTER_TEST_DB_DATABASE=starter_test STARTER_TEST_
 STARTER_TEST_DB_PASSWORD=... composer test
 ```
 
-To add a test with accounts in two tenants, extend `Tests\HttpTestCase`.
+`ConcurrencyTest` starts several PHP processes that present the same single use secret at once.
+
+With Docker, the committed files can be checked behind real web servers, as the CI does:
+
+```sh
+bash tools/apache-check.sh
+bash tools/nginx-check.sh
+```
+
+`bash tools/web-smoke.sh http://host:port password` runs the same requests against any installation that has an
+`owner@acme.example.test` account without a second factor. Never point it at real data.
+
+To add a test with accounts in two tenants, extend `Tests\HttpTestCase`. Its `signedIn()` already completes the
+second factor of the owners.

@@ -1,6 +1,7 @@
 # GouveaTech Starter Kit Web
 
 Starting point for a web or SaaS application in PHP, built with the published GouveaTech libraries: sign in,
+two step verification, password recovery,
 secure sessions, roles and permissions, several tenants, an admin area, a database and automated tests.
 
 > **Status: candidate, not released.** This repository is private while the GouveaTech licensing policy is being
@@ -12,17 +13,20 @@ secure sessions, roles and permissions, several tenants, an admin area, a databa
 |---|---|---|
 | `/` | Public page | Anyone |
 | `/login`, `/logout` | Sign in and out | Anyone / signed in |
+| `/login/verify` | Second step of the sign in | Who gave the right password |
+| `/password/forgot` | Password recovery by e-mail | Anyone |
 | `/account` | Profile and password change | Signed in |
+| `/account/security` | Two step verification, recovery codes, sessions | Signed in |
 | `/reports` | Example of a route that requires a permission | `owner` |
 | `/admin` | Admin area with a tenant scoped resource (`projects`) | Roles of `config/authorization.php` |
 | `/health` | `ok` or `unavailable`, nothing else | Anyone |
 
 No Node, no JavaScript framework and no paid service. It does **not** include billing, subscriptions, payments,
-self registration, password recovery by e-mail or account management screens.
+self registration or account management screens.
 
 ## Requirements
 
-PHP 8.1 to 8.5 with `mbstring`, `pdo`, `session` and one database driver (`pdo_sqlite` by default, `pdo_mysql`
+PHP 8.1 to 8.5 with `mbstring`, `openssl`, `pdo`, `session` and one database driver (`pdo_sqlite` by default, `pdo_mysql`
 or `pdo_pgsql`), and Composer 2.
 
 ## Install
@@ -37,7 +41,8 @@ php scripts/create-env.php
 php scripts/migrate.php
 ```
 
-`create-env.php` copies `.env.example` to `.env` and writes a new random `AUTH_RATE_LIMIT_KEY`. It never replaces
+`create-env.php` copies `.env.example` to `.env` and writes new random `AUTH_RATE_LIMIT_KEY` and
+`APP_ENCRYPTION_KEY`. It never replaces
 an existing `.env`. Never commit that file.
 
 ## Initialize
@@ -50,7 +55,8 @@ composer seed-demo
 composer serve
 ```
 
-Then open <http://localhost:8000/login>.
+Then open <http://localhost:8000/login>. An `owner` is asked to set up two step verification at the first sign in,
+so have an authenticator application at hand. See [docs/SECURITY-ACCOUNTS.md](docs/SECURITY-ACCOUNTS.md).
 
 A real first account, with the password in an environment variable so it does not appear in the process list:
 
@@ -77,6 +83,12 @@ other name in `.env` is an error. The list lives in `bootstrap/environment.php`.
 | `AUTH_MAX_ATTEMPTS` | `5` | Attempts per account in one window |
 | `AUTH_MAX_ATTEMPTS_PER_ADDRESS` | `30` | Attempts per client address in one window |
 | `AUTH_DECAY_SECONDS` | `900` | Length of the window |
+| `AUTH_2FA_REQUIRED_ROLES` | empty | Roles that must use two step verification, besides `owner` |
+| `AUTH_CHALLENGE_SECONDS` | `300` | Time to give the second factor |
+| `AUTH_RECOVERY_TOKEN_SECONDS` | `3600` | Validity of a password recovery link |
+| `APP_ENCRYPTION_KEY` | none, required | 32 random bytes in Base64 |
+| `APP_URL` | none | Public address for links sent by e-mail |
+| `MAIL_TRANSPORT`, `MAIL_FROM`, `SMTP_*` | `none` | See [account security](docs/SECURITY-ACCOUNTS.md) |
 | `SESSION_SECURE_COOKIE` | `true` | Ignored, and `true`, outside `local` |
 | `SESSION_IDLE_SECONDS` | `1800` | Ends a session without requests |
 | `SESSION_LIFETIME_SECONDS` | `43200` | Ends any session |
@@ -150,6 +162,9 @@ composer install --no-dev --classmap-authoritative
 php scripts/create-env.php     # then set APP_ENV=production, remove SESSION_SECURE_COOKIE=false
 php scripts/migrate.php
 ```
+
+Set `APP_URL` and the `MAIL_*` variables and schedule `php scripts/send-mail.php`, or password recovery sends
+nothing. To upgrade an existing installation run `php scripts/upgrade.php`.
 
 The process that runs PHP needs write access to `storage/`. Use HTTPS: the session cookie is not sent without it.
 
