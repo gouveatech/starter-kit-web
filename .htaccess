@@ -1,0 +1,3 @@
+# Safety net: if the web server points at the project instead of public/, nothing here is served.
+# The document root must be public/.
+Require all denied

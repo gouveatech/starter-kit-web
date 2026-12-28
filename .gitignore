@@ -1,0 +1,10 @@
+/vendor/
+/.env
+/coverage/
+.phpunit.cache/
+/.phpstan-cache/
+/storage/sessions/*
+/storage/database/*
+!/storage/sessions/.gitkeep
+!/storage/database/.gitkeep
+/.gt-agentes/

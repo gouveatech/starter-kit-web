@@ -1,0 +1,105 @@
+{
+    "name": "gouveatech/starter-kit-web",
+    "description": "Web and SaaS starter kit built with the GouveaTech PHP libraries: sign in, sessions, roles, tenants, admin area and persistence.",
+    "type": "project",
+    "license": "proprietary",
+    "keywords": [
+        "gouveatech",
+        "starter-kit",
+        "saas",
+        "multitenant",
+        "authentication",
+        "admin",
+        "php"
+    ],
+    "homepage": "https://github.com/gouveatech/starter-kit-web",
+    "authors": [
+        {
+            "name": "Angelo Gouvea",
+            "homepage": "https://gouveatech.com.br"
+        }
+    ],
+    "require": {
+        "php": ">=8.1 <8.6",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "ext-session": "*",
+        "gouveatech/admin": "^0.1.1",
+        "gouveatech/authentication": "^0.1.1",
+        "gouveatech/authorization": "^0.1.0",
+        "gouveatech/core": "^0.1.0",
+        "gouveatech/dashboards": "^0.1.0",
+        "gouveatech/datagrid": "^0.1.1",
+        "gouveatech/datalayer": "^0.2.0",
+        "gouveatech/form-builder": "^0.1.1",
+        "gouveatech/framework": "^0.1.0",
+        "gouveatech/http": "^0.1.0",
+        "gouveatech/logging": "^0.1.0",
+        "gouveatech/multitenant": "^0.1.0",
+        "gouveatech/mvc": "^0.1.0",
+        "gouveatech/persistence": "^0.2.0",
+        "gouveatech/security": "^0.1.1",
+        "gouveatech/session": "^0.1.1",
+        "gouveatech/ui": "^0.1.1",
+        "nyholm/psr7": "^1.8.2",
+        "psr/http-message": "^2.0",
+        "psr/http-server-handler": "^1.0",
+        "psr/http-server-middleware": "^1.0",
+        "psr/log": "^3.0"
+    },
+    "require-dev": {
+        "gouveatech/testing": "^0.1.0",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^10.5.62 || ^11.5.50 || ^12.5.22",
+        "ext-curl": "*",
+        "ext-pdo_sqlite": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "post-create-project-cmd": "@php scripts/create-env.php",
+        "serve": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php -S localhost:8000 -t public"
+        ],
+        "validate-metadata": "@composer validate --strict",
+        "lint": "@php scripts/lint.php",
+        "test": [
+            "Composer\\Config::disableProcessTimeout",
+            "phpunit"
+        ],
+        "analyse": "phpstan analyse --no-progress --memory-limit=1G",
+        "security-audit": "@composer audit --locked --no-interaction",
+        "check": [
+            "Composer\\Config::disableProcessTimeout",
+            "@validate-metadata",
+            "@lint",
+            "@test",
+            "@analyse",
+            "@security-audit"
+        ],
+        "migrate": "@php scripts/migrate.php",
+        "seed-demo": "@php scripts/seed-demo.php"
+    },
+    "config": {
+        "platform": {
+            "php": "8.1.0"
+        },
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "suggest": {
+        "ext-pdo_sqlite": "SQLite, the default database",
+        "ext-pdo_mysql": "MySQL",
+        "ext-pdo_pgsql": "PostgreSQL"
+    }
+}

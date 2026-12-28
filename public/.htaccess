@@ -1,0 +1,16 @@
+# The project root denies everything; this directory is the only public one.
+Require all granted
+
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Hidden files are never served, except /.well-known (certificate validation).
+    RewriteRule "(^|/)\.(?!well-known(/|$))" - [F]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L]
+</IfModule>
