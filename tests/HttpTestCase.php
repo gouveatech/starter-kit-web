@@ -11,6 +11,7 @@ use App\Security\Totp;
 use GouveaTech\Core\Environment\Environment;
 use GouveaTech\DataLayer\Connection;
 use PHPUnit\Framework\TestCase;
+use Throwable;
 
 /** A running application with two synthetic tenants and one account per role in each. */
 abstract class HttpTestCase extends TestCase
@@ -30,6 +31,8 @@ abstract class HttpTestCase extends TestCase
 
     private ?Project $application = null;
 
+    private string $lastServerOutput = '';
+
     /** @return array<string, string> */
     protected function settings(): array
     {
@@ -38,6 +41,7 @@ abstract class HttpTestCase extends TestCase
 
     protected function setUp(): void
     {
+        $this->lastServerOutput = '';
         $this->server = new PhpServer($this->settings());
         $accounts = $this->application()->accounts();
         foreach (['aurora', 'boreal'] as $slug) {
@@ -56,10 +60,38 @@ abstract class HttpTestCase extends TestCase
 
     protected function tearDown(): void
     {
+        if (isset($this->server)) {
+            $this->lastServerOutput = $this->server->output();
+        }
         // Release the database file before the copy is removed.
         $this->application = null;
         gc_collect_cycles();
-        $this->server->stop();
+        if (isset($this->server)) {
+            $this->server->stop();
+        }
+    }
+
+    protected function onNotSuccessfulTest(Throwable $t): never
+    {
+        if ($this->lastServerOutput !== '') {
+            $lines = array_values(array_filter(
+                explode("\n", str_replace("\r", '', $this->lastServerOutput)),
+                static fn (string $line): bool => $line !== '' && preg_match(
+                    '/Unhandled|Exception|Error|Warning|Notice|"level":"error"|"status":5\d\d/i',
+                    $line,
+                ) === 1,
+            ));
+            if ($lines !== []) {
+                fwrite(
+                    STDERR,
+                    "\n--- Server diagnostic (" . $this->name() . ") ---\n"
+                    . implode("\n", array_slice($lines, -20))
+                    . "\n--- End server diagnostic ---\n",
+                );
+            }
+        }
+
+        throw $t;
     }
 
     protected function userId(string $email): int
