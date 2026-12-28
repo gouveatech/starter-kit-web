@@ -17,9 +17,11 @@ if ($email === '') {
     throw new InvalidArgumentException('The option --email= is required.');
 }
 $project = App\Console\Project::open(dirname(__DIR__));
-if (!$project->resetSecondFactor($email)) {
+$setupCode = $project->resetSecondFactorWithSetupCode($email);
+if ($setupCode === null) {
     throw new InvalidArgumentException('There is no account with this e-mail address.');
 }
 App\Bootstrap\LogFactory::create($project->configuration)->channel()
     ->warning('Second factor removed by an operator.');
 fwrite(STDOUT, "Second factor removed and sessions ended.\n");
+fwrite(STDOUT, "Two-factor setup code (shown only now): {$setupCode}\n");

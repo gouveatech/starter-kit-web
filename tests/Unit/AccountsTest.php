@@ -96,8 +96,8 @@ final class AccountsTest extends TestCase
     public function testMigrationsCanBeUndoneAndAppliedAgain(): void
     {
         self::assertSame([], $this->project()->migrate());
-        self::assertCount(6, $this->project()->rollback());
-        self::assertCount(6, $this->project()->migrate());
+        self::assertCount(7, $this->project()->rollback());
+        self::assertCount(7, $this->project()->migrate());
     }
 
     private function project(): Project

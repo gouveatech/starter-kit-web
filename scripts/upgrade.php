@@ -17,18 +17,24 @@ if (is_link($path)) {
 }
 if (is_file($path) && getenv('APP_ENCRYPTION_KEY') === false) {
     $contents = (string) file_get_contents($path);
-    if (preg_match('/^APP_ENCRYPTION_KEY=[^\r\n]+/m', $contents) !== 1) {
+    $hasEmptyOrMissing = preg_match('/^APP_ENCRYPTION_KEY=(?:[ \t]*|""|\'\')\r?$/m', $contents) === 1
+        || preg_match('/^APP_ENCRYPTION_KEY=/m', $contents) !== 1;
+    if ($hasEmptyOrMissing) {
         $line = 'APP_ENCRYPTION_KEY=' . base64_encode(random_bytes(32));
-        $contents = preg_match('/^APP_ENCRYPTION_KEY=\r?$/m', $contents) === 1
-            ? (string) preg_replace('/^APP_ENCRYPTION_KEY=(?=\r?$)/m', $line, $contents, 1)
-            : rtrim($contents, "\r\n") . "\n" . $line . "\n";
+        $contents = preg_match('/^APP_ENCRYPTION_KEY=(?:[ \t]*|""|\'\')\r?$/m', $contents) === 1
+            ? (string) preg_replace('/^APP_ENCRYPTION_KEY=(?:[ \t]*|""|\'\')(?=\r?$)/m', $line, $contents, 1)
+            : ($contents === '' ? $line . "\n" : rtrim($contents, "\r\n") . "\n" . $line . "\n");
         if (file_put_contents($path, $contents, LOCK_EX) !== strlen($contents)) {
             throw new RuntimeException('The .env file could not be written.');
         }
         fwrite(STDOUT, "Added APP_ENCRYPTION_KEY to .env.\n");
     }
 }
-foreach (App\Console\Project::open($root)->migrate() as $id) {
+$project = App\Console\Project::open($root);
+foreach ($project->migrate() as $id) {
     fwrite(STDOUT, "Applied {$id}\n");
+}
+foreach ($project->issueMissingRequiredEnrollmentCodes() as $item) {
+    fwrite(STDOUT, "Two-factor setup code for {$item['email']} (shown only now): {$item['code']}\n");
 }
 fwrite(STDOUT, "Done.\n");

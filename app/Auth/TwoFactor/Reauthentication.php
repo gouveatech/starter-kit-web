@@ -22,8 +22,13 @@ final class Reauthentication
     }
 
     /** @return string|null null when confirmed, otherwise the message to show */
-    public function check(User $user, mixed $password, mixed $code): ?string
-    {
+    public function check(
+        User $user,
+        mixed $password,
+        mixed $code,
+        bool $requireEnrollmentCode = false,
+        mixed $enrollmentCode = null,
+    ): ?string {
         if (!is_string($password) || $password === '' || strlen($password) > 4096) {
             return 'Informe a sua senha.';
         }
@@ -37,6 +42,15 @@ final class Reauthentication
         if ($this->twoFactor->isEnabled($user->id)) {
             if (!is_string($code) || strlen($code) > 64 || $this->twoFactor->verify($user->id, $code) === null) {
                 return 'Código inválido ou já utilizado. Cada código vale uma vez: aguarde o próximo.';
+            }
+        } elseif ($requireEnrollmentCode) {
+            if (!$this->twoFactor->hasEnrollmentCode($user->id)) {
+                return 'Esta conta exige um código de ativação inicial emitido pelo administrador.';
+            }
+            if (!is_string($enrollmentCode) || strlen($enrollmentCode) > 64
+                || !$this->twoFactor->verifyEnrollmentCode($user->id, $enrollmentCode)
+            ) {
+                return 'Código de ativação inicial inválido.';
             }
         }
         $this->limiter->reset($bucket);

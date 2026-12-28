@@ -11,6 +11,8 @@ if ($project->configuration->string('app.environment') !== 'local') {
 }
 $project->migrate();
 $accounts = $project->accounts();
+$twoFactor = $project->twoFactor();
+$policy = $project->policy();
 $database = $project->database();
 
 foreach (['aurora' => 'Aurora (demonstração)', 'boreal' => 'Boreal (demonstração)'] as $slug => $name) {
@@ -19,12 +21,17 @@ foreach (['aurora' => 'Aurora (demonstração)', 'boreal' => 'Boreal (demonstra�
         $email = "{$role}@{$slug}.example.test";
         $password = bin2hex(random_bytes(12));
         try {
-            $accounts->createUser($tenant, ucfirst($role) . ' ' . ucfirst($slug), $email, $password, $role);
+            $userId = $accounts->createUser($tenant, ucfirst($role) . ' ' . ucfirst($slug), $email, $password, $role);
         } catch (InvalidArgumentException) {
             fwrite(STDOUT, "{$email} already exists.\n");
             continue;
         }
-        fwrite(STDOUT, "{$email}  {$password}\n");
+        if ($policy->requires($role)) {
+            $setupCode = $twoFactor->issueEnrollmentCode($userId);
+            fwrite(STDOUT, "{$email}  {$password}  2fa-setup: {$setupCode}\n");
+        } else {
+            fwrite(STDOUT, "{$email}  {$password}\n");
+        }
     }
     $connection = $database->connection();
     if ($connection->fetchOne('SELECT id FROM projects WHERE tenant_id = ?', [$tenant]) === null) {

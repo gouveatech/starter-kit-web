@@ -29,8 +29,10 @@ docker exec -u www-data "$php" mkdir /tmp/app
 tar -C "$stage" -cf - . | app tar -xf -
 app php scripts/create-env.php
 app php scripts/migrate.php
-docker exec -u www-data -w /tmp/app -e "APP_USER_PASSWORD=$password" "$php" \
-    php scripts/create-user.php --tenant=acme --email=owner@acme.example.test --name=Owner --role=owner
+setup_code="$(docker exec -u www-data -w /tmp/app -e "APP_USER_PASSWORD=$password" "$php" \
+    php scripts/create-user.php --tenant=acme --email=owner@acme.example.test --name=Owner --role=owner \
+    | sed -n 's/^Two-factor setup code (shown only now): //p')"
+[ -n "$setup_code" ] || exit 1
 
 docker run -d --name "$nginx" --network "$network" -p 127.0.0.1::80 \
     -v "$root/tools/nginx-check.conf:/etc/nginx/conf.d/default.conf:ro" nginx:stable-alpine >/dev/null
@@ -40,5 +42,5 @@ docker cp "$root/public/." "$nginx:/tmp/app/public"
 base="http://$(docker port "$nginx" 80/tcp)"
 for _ in $(seq 30); do curl -fs "$base/health" >/dev/null 2>&1 && break; sleep 1; done
 
-bash "$root/tools/web-smoke.sh" "$base" "$password" || { docker logs "$nginx" | tail -30; docker logs "$php" | tail -30; exit 1; }
+bash "$root/tools/web-smoke.sh" "$base" "$password" "$setup_code" || { docker logs "$nginx" | tail -30; docker logs "$php" | tail -30; exit 1; }
 echo "Nginx and PHP-FPM check passed."

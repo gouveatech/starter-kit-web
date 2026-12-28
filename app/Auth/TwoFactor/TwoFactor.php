@@ -32,31 +32,66 @@ final class TwoFactor
     }
 
     /** Creates a secret that only counts after confirm(). The one in use, if any, stays until then. */
-    public function begin(int $userId): string
+    public function begin(int $userId, #[\SensitiveParameter] ?string $sessionToken = null): string
     {
         $secret = Totp::newSecret();
         $sealed = $this->box->seal($secret, self::PURPOSE, (string) $userId);
+        $sessionHash = $sessionToken !== null && $sessionToken !== '' ? hash('sha256', $sessionToken) : null;
         $this->ensureRow($userId);
         $this->database->connection()->executeStatement(
-            'UPDATE user_two_factor SET pending_secret = ?, pending_at = ? WHERE user_id = ?',
-            [$sealed, time(), $userId],
+            'UPDATE user_two_factor SET pending_secret = ?, pending_at = ?, pending_session_hash = ? WHERE user_id = ?',
+            [$sealed, time(), $sessionHash, $userId],
         );
 
         return $secret;
     }
 
-    /** The secret being configured, to show it again after a mistyped code. Never the one in use. */
-    public function pendingSecret(int $userId): ?string
+    /** Generates or stores a one-time setup code digest for the first authenticator enrollment. */
+    public function issueEnrollmentCode(int $userId, #[\SensitiveParameter] ?string $plainCode = null): string
     {
-        $sealed = $this->pending($userId);
+        $code = $plainCode !== null ? trim($plainCode) : RecoveryCodes::generate()[0];
+        $digest = self::enrollmentDigest($code);
+        if ($digest === null) {
+            throw new \InvalidArgumentException('The two-factor setup code must contain at least 12 characters.');
+        }
+        $this->ensureRow($userId);
+        $this->database->connection()->executeStatement(
+            'UPDATE user_two_factor SET enrollment_code_hash = ? WHERE user_id = ?',
+            [$digest, $userId],
+        );
+
+        return $code;
+    }
+
+    public function hasEnrollmentCode(int $userId): bool
+    {
+        return $this->enrollmentHash($userId) !== null;
+    }
+
+    public function verifyEnrollmentCode(int $userId, #[\SensitiveParameter] string $code): bool
+    {
+        $stored = $this->enrollmentHash($userId);
+        $candidate = self::enrollmentDigest($code);
+
+        return $stored !== null && $candidate !== null && hash_equals($stored, $candidate);
+    }
+
+    /** The secret being configured, to show it again after a mistyped code. Never the one in use. */
+    public function pendingSecret(int $userId, #[\SensitiveParameter] ?string $sessionToken = null): ?string
+    {
+        $sealed = $this->pending($userId, $sessionToken);
 
         return $sealed === null ? null : $this->box->open($sealed, self::PURPOSE, (string) $userId);
     }
 
-    public function cancel(int $userId): void
+    public function cancel(int $userId, #[\SensitiveParameter] ?string $sessionToken = null): void
     {
+        $row = $this->pendingRow($userId);
+        if ($row === null || !$this->matchesPendingSession($row, $sessionToken)) {
+            return;
+        }
         $this->database->connection()->executeStatement(
-            'UPDATE user_two_factor SET pending_secret = NULL, pending_at = NULL WHERE user_id = ?',
+            'UPDATE user_two_factor SET pending_secret = NULL, pending_at = NULL, pending_session_hash = NULL WHERE user_id = ?',
             [$userId],
         );
     }
@@ -66,24 +101,37 @@ final class TwoFactor
      *
      * @return list<string>|null the new recovery codes, or null when the code is wrong or the enrollment expired
      */
-    public function confirm(int $userId, #[\SensitiveParameter] string $code): ?array
+    public function confirm(int $userId, #[\SensitiveParameter] string $code, #[\SensitiveParameter] ?string $sessionToken = null): ?array
     {
-        $sealed = $this->pending($userId);
+        $sealed = $this->pending($userId, $sessionToken);
         if ($sealed === null) {
             return null;
         }
-        $step = Totp::matchingStep($this->box->open($sealed, self::PURPOSE, (string) $userId), $code, time());
+        $step = Totp::matchingStep(
+            $this->box->open($sealed, self::PURPOSE, (string) $userId),
+            str_replace(' ', '', trim($code)),
+            time(),
+        );
         if ($step === null) {
             return null;
         }
 
         return $this->database->transactions()->transaction(
-            function (Connection $db) use ($userId, $sealed, $step): ?array {
-                $changed = $db->executeStatement(
-                    'UPDATE user_two_factor SET secret = pending_secret, pending_secret = NULL, pending_at = NULL, '
-                    . 'last_step = ?, enabled_at = ? WHERE user_id = ? AND pending_secret = ?',
-                    [$step, time(), $userId, $sealed],
-                );
+            function (Connection $db) use ($userId, $sealed, $step, $sessionToken): ?array {
+                $sessionHash = $sessionToken !== null && $sessionToken !== '' ? hash('sha256', $sessionToken) : null;
+                $changed = $sessionHash === null
+                    ? $db->executeStatement(
+                        'UPDATE user_two_factor SET secret = pending_secret, pending_secret = NULL, pending_at = NULL, '
+                        . 'pending_session_hash = NULL, enrollment_code_hash = NULL, last_step = ?, enabled_at = ? '
+                        . 'WHERE user_id = ? AND pending_secret = ? AND pending_session_hash IS NULL',
+                        [$step, time(), $userId, $sealed],
+                    )
+                    : $db->executeStatement(
+                        'UPDATE user_two_factor SET secret = pending_secret, pending_secret = NULL, pending_at = NULL, '
+                        . 'pending_session_hash = NULL, enrollment_code_hash = NULL, last_step = ?, enabled_at = ? '
+                        . 'WHERE user_id = ? AND pending_secret = ? AND pending_session_hash = ?',
+                        [$step, time(), $userId, $sealed, $sessionHash],
+                    );
 
                 return $changed === 1 ? $this->replaceCodes($db, $userId) : null;
             },
@@ -204,13 +252,56 @@ final class TwoFactor
         return $row !== null && is_string($row['secret'] ?? null) ? $row['secret'] : null;
     }
 
-    private function pending(int $userId): ?string
+    private function pending(int $userId, #[\SensitiveParameter] ?string $sessionToken = null): ?string
     {
-        $row = $this->database->connection()->fetchOne(
-            'SELECT pending_secret FROM user_two_factor WHERE user_id = ? AND pending_at > ?',
+        $row = $this->pendingRow($userId);
+        if ($row === null || !$this->matchesPendingSession($row, $sessionToken)) {
+            return null;
+        }
+
+        return is_string($row['pending_secret'] ?? null) ? $row['pending_secret'] : null;
+    }
+
+    /** @return array<array-key, mixed>|null */
+    private function pendingRow(int $userId): ?array
+    {
+        return $this->database->connection()->fetchOne(
+            'SELECT pending_secret, pending_session_hash FROM user_two_factor WHERE user_id = ? AND pending_at > ?',
             [$userId, time() - self::ENROLLMENT_SECONDS],
         );
+    }
 
-        return $row !== null && is_string($row['pending_secret'] ?? null) ? $row['pending_secret'] : null;
+    /** @param array<array-key, mixed> $row */
+    private function matchesPendingSession(array $row, #[\SensitiveParameter] ?string $sessionToken): bool
+    {
+        $stored = $row['pending_session_hash'] ?? null;
+        if (!is_string($stored)) {
+            return true;
+        }
+        if (!is_string($sessionToken) || $sessionToken === '') {
+            return false;
+        }
+
+        return hash_equals($stored, hash('sha256', $sessionToken));
+    }
+
+    private function enrollmentHash(int $userId): ?string
+    {
+        $row = $this->database->connection()->fetchOne(
+            'SELECT enrollment_code_hash FROM user_two_factor WHERE user_id = ?',
+            [$userId],
+        );
+
+        return $row !== null && is_string($row['enrollment_code_hash'] ?? null) ? $row['enrollment_code_hash'] : null;
+    }
+
+    private static function enrollmentDigest(#[\SensitiveParameter] string $code): ?string
+    {
+        $normalized = strtoupper(str_replace([' ', '-'], '', trim($code)));
+        if (strlen($normalized) < 12 || preg_match('/[\x00-\x1F\x7F]/', $normalized) === 1) {
+            return null;
+        }
+
+        return hash('sha256', $normalized);
     }
 }

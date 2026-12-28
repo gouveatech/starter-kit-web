@@ -48,7 +48,7 @@ final class Accounts
         string $email,
         #[\SensitiveParameter] string $password,
         string $role,
-    ): void {
+    ): int {
         $this->assertName($name);
         $email = UserRepository::normalizeEmail($email);
         if (strlen($email) > 190 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
@@ -61,13 +61,31 @@ final class Accounts
         if ($this->users->retrieveByCredentials($email, User::CONTEXT) !== null) {
             throw new InvalidArgumentException('An account with this e-mail address already exists.');
         }
-        $this->database->connection()->table('users')->insert([
+
+        return (int) $this->database->connection()->table('users')->insertGetId([
             'tenant_id' => $tenantId,
             'name' => $name,
             'email' => $email,
             'password_hash' => $this->credentials->hash($password),
             'role' => $role,
         ]);
+    }
+
+    public function validateNewPassword(#[\SensitiveParameter] string $new): void
+    {
+        $this->assertPassword($new);
+    }
+
+    public function verifyCurrentPassword(User $user, #[\SensitiveParameter] string $current): bool
+    {
+        return $this->credentials->verify($current, $user->authenticationPasswordHash());
+    }
+
+    public function replaceValidatedPassword(User $user, #[\SensitiveParameter] string $new): bool
+    {
+        $this->assertPassword($new);
+
+        return $this->users->replacePassword($user, $this->credentials->hash($new), $user->authenticationVersion());
     }
 
     /**
@@ -81,8 +99,8 @@ final class Accounts
     ): bool {
         $this->assertPassword($new);
 
-        return $this->credentials->verify($current, $user->authenticationPasswordHash())
-            && $this->users->replacePassword($user, $this->credentials->hash($new), $user->authenticationVersion());
+        return $this->verifyCurrentPassword($user, $current)
+            && $this->replaceValidatedPassword($user, $new);
     }
 
     private function assertName(string $name): void

@@ -30,6 +30,8 @@ use RuntimeException;
  */
 final class SecurityController
 {
+    private const SETUP_SESSION = 'app.two_factor.setup_session';
+
     public function __construct(
         private readonly ControllerResponder $responder,
         private readonly ResponseFactory $responses,
@@ -54,12 +56,23 @@ final class SecurityController
     public function start(ServerRequestInterface $request, array $parameters): ResponseInterface
     {
         $user = $this->user($request);
-        $error = $this->reauthentication->check($user, $this->field($request, 'password'), $this->field($request, 'code'));
+        $requireEnrollmentCode = !$this->twoFactor->isEnabled($user->id)
+            && ($this->policy->requires($user->role) || $this->twoFactor->hasEnrollmentCode($user->id));
+        $error = $this->reauthentication->check(
+            $user,
+            $this->field($request, 'password'),
+            $this->field($request, 'code'),
+            $requireEnrollmentCode,
+            $this->field($request, 'setup_code'),
+        );
         if ($error !== null) {
             return $this->overview($request, $user, $error, 422);
         }
 
-        return $this->setup($request, $user, $this->twoFactor->begin($user->id), null, 200);
+        $setupSession = bin2hex(random_bytes(16));
+        CsrfTokens::session($request)->set(self::SETUP_SESSION, $setupSession);
+
+        return $this->setup($request, $user, $this->twoFactor->begin($user->id, $setupSession), null, 200);
     }
 
     /** @param array<string, string> $parameters */
@@ -70,15 +83,22 @@ final class SecurityController
         if (!$this->limiter->acquire($bucket)) {
             return $this->overview($request, $user, 'Muitas tentativas. Tente mais tarde.', 429);
         }
+        $session = CsrfTokens::session($request);
+        $rawSetupSession = $session->get(self::SETUP_SESSION);
+        $setupSession = is_string($rawSetupSession) ? $rawSetupSession : '';
         $code = $this->field($request, 'code');
-        $codes = is_string($code) ? $this->twoFactor->confirm($user->id, trim($code)) : null;
+        $codes = is_string($code) ? $this->twoFactor->confirm($user->id, trim($code), $setupSession) : null;
         if ($codes === null) {
-            $secret = $this->twoFactor->pendingSecret($user->id);
+            $secret = $this->twoFactor->pendingSecret($user->id, $setupSession);
+            if ($secret === null) {
+                $session->remove(self::SETUP_SESSION);
 
-            return $secret === null
-                ? $this->overview($request, $user, 'A configuração expirou. Comece de novo.', 422)
-                : $this->setup($request, $user, $secret, 'Código inválido. Confira o horário do aparelho.', 422);
+                return $this->overview($request, $user, 'A configuração expirou. Comece de novo.', 422);
+            }
+
+            return $this->setup($request, $user, $secret, 'Código inválido. Confira o horário do aparelho.', 422);
         }
+        $session->remove(self::SETUP_SESSION);
         $this->limiter->reset($bucket);
         $this->renewSession($request, $user, true);
         $this->logger->info('Second factor enabled.', ['user_id' => $user->id]);
@@ -89,7 +109,11 @@ final class SecurityController
     /** @param array<string, string> $parameters */
     public function cancel(ServerRequestInterface $request, array $parameters): ResponseInterface
     {
-        $this->twoFactor->cancel($this->user($request)->id);
+        $session = CsrfTokens::session($request);
+        $rawSetupSession = $session->get(self::SETUP_SESSION);
+        $setupSession = is_string($rawSetupSession) ? $rawSetupSession : '';
+        $this->twoFactor->cancel($this->user($request)->id, $setupSession);
+        $session->remove(self::SETUP_SESSION);
 
         return $this->responses->redirect('/account/security', 303);
     }
@@ -172,10 +196,16 @@ final class SecurityController
 
     private function overview(ServerRequestInterface $request, User $user, ?string $error, int $status): ResponseInterface
     {
+        $enabled = $this->twoFactor->isEnabled($user->id);
+        $required = $this->policy->requires($user->role);
+        $hasSetupCode = $this->twoFactor->hasEnrollmentCode($user->id);
+
         return $this->page('pages.security', [
             'token' => CsrfTokens::for($request)->issueToken(),
-            'enabled' => $this->twoFactor->isEnabled($user->id),
-            'required' => $this->policy->requires($user->role),
+            'enabled' => $enabled,
+            'required' => $required,
+            'needsSetupCode' => !$enabled && ($required || $hasSetupCode),
+            'hasSetupCode' => $hasSetupCode,
             'remaining' => $this->twoFactor->remainingCodes($user->id),
             'error' => $error,
         ], $status);

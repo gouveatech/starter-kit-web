@@ -22,9 +22,23 @@ $generated = !is_string($password) || $password === '';
 if ($generated) {
     $password = bin2hex(random_bytes(12));
 }
-$accounts = App\Console\Project::open(dirname(__DIR__))->accounts();
+$project = App\Console\Project::open(dirname(__DIR__));
+$accounts = $project->accounts();
 $tenant = $accounts->tenant($value('tenant'), $value('tenant-name') !== '' ? $value('tenant-name') : $value('tenant'));
-$accounts->createUser($tenant, $value('name'), $value('email'), (string) $password, $value('role'));
+$userId = $accounts->createUser($tenant, $value('name'), $value('email'), (string) $password, $value('role'));
+if ($project->policy()->requires($value('role'))) {
+    $suppliedSetup = getenv('APP_2FA_SETUP_CODE');
+    $generatedSetup = !is_string($suppliedSetup) || trim($suppliedSetup) === '';
+    $setupCode = $project->twoFactor()->issueEnrollmentCode($userId, $generatedSetup ? null : $suppliedSetup);
+    fwrite(STDOUT, "Account created.\n");
+    if ($generated) {
+        fwrite(STDOUT, "Password (shown only now): {$password}\n");
+    }
+    if ($generatedSetup) {
+        fwrite(STDOUT, "Two-factor setup code (shown only now): {$setupCode}\n");
+    }
+    exit(0);
+}
 fwrite(STDOUT, "Account created.\n");
 if ($generated) {
     fwrite(STDOUT, "Password (shown only now): {$password}\n");

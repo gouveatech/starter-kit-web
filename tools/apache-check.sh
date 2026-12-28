@@ -26,8 +26,10 @@ docker exec -u www-data "$name" mkdir /tmp/app
 tar -C "$stage" -cf - . | app tar -xf -
 app php scripts/create-env.php
 app php scripts/migrate.php
-docker exec -u www-data -w /tmp/app -e "APP_USER_PASSWORD=$password" "$name" \
-    php scripts/create-user.php --tenant=acme --email=owner@acme.example.test --name=Owner --role=owner
+setup_code="$(docker exec -u www-data -w /tmp/app -e "APP_USER_PASSWORD=$password" "$name" \
+    php scripts/create-user.php --tenant=acme --email=owner@acme.example.test --name=Owner --role=owner \
+    | sed -n 's/^Two-factor setup code (shown only now): //p')"
+[ -n "$setup_code" ] || exit 1
 docker exec "$name" bash -c '
     set -e
     printf "Listen 81\n" >> /etc/apache2/ports.conf
@@ -43,7 +45,7 @@ right="http://$(docker port "$name" 80/tcp)"
 wrong="http://$(docker port "$name" 81/tcp)"
 for _ in $(seq 30); do curl -fs "$right/health" >/dev/null 2>&1 && break; sleep 1; done
 
-bash "$root/tools/web-smoke.sh" "$right" "$password" || { docker logs "$name" | tail -30; exit 1; }
+bash "$root/tools/web-smoke.sh" "$right" "$password" "$setup_code" || { docker logs "$name" | tail -30; exit 1; }
 
 failed=0
 for path in "" composer.json .env .env.example config/app.php vendor/autoload.php storage/database/app.sqlite; do

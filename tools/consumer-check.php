@@ -106,13 +106,14 @@ try {
     check(preg_match('#^APP_ENCRYPTION_KEY=[A-Za-z0-9+/]{43}=$#m', $settings) === 1, '.env created with its own encryption key');
     run([PHP_BINARY, 'scripts/migrate.php'], $app, $log, $environment);
     $password = bin2hex(random_bytes(12));
-    run(
+    $createdOutput = run(
         [PHP_BINARY, 'scripts/create-user.php', '--tenant=acme', '--email=owner@acme.example.test', '--name=Owner', '--role=owner'],
         $app,
         $log,
         ['APP_USER_PASSWORD' => $password] + $environment,
     );
-    check(true, 'database migrated and account created');
+    check(preg_match('/^Two-factor setup code \(shown only now\): ([A-Z2-7-]+)$/m', $createdOutput, $match) === 1, 'database migrated and account created with setup code');
+    $setupCode = $match[1] ?? '';
 
     $probe = stream_socket_server('tcp://127.0.0.1:0');
     if ($probe === false) {
@@ -169,7 +170,13 @@ try {
     };
     [$code, $page] = $request('/account/security');
     check($code === 200, 'account security page opens');
-    [$code, $setup] = $request('/account/security/2fa/start', ['_token' => $csrf($page), 'password' => $password]);
+    [$code] = $request('/account/security/2fa/start', ['_token' => $csrf($page), 'password' => $password]);
+    check($code === 422, 'password alone cannot start first owner two step setup');
+    [$code, $setup] = $request('/account/security/2fa/start', [
+        '_token' => $csrf($page),
+        'password' => $password,
+        'setup_code' => $setupCode,
+    ]);
     check($code === 200 && str_contains($setup, '<svg'), 'QR code shown');
     check(preg_match('#<code class="secret">([A-Z2-7 ]+)</code>#', $setup, $match) === 1, 'key shown for typing');
     $secret = str_replace(' ', '', $match[1] ?? '');

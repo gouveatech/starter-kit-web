@@ -196,10 +196,79 @@ final class TwoFactorTest extends HttpTestCase
         self::assertSame('/account/security', $posted->header('Location'));
         self::assertSame(0, $this->total('projects', 'name = ?', ['Too early']));
 
-        $setup = $browser->submit($page, '/account/security/2fa/start', ['password' => self::PASSWORD]);
+        // Without an issued setup code, password alone must be refused.
+        self::assertSame(422, $browser->post('/account/security/2fa/start', ['_token' => $token, 'password' => self::PASSWORD])->status);
+
+        $setupCode = $this->application()->twoFactor()->issueEnrollmentCode($this->userId(self::OWNER));
+        $page = $browser->get('/account/security');
+        self::assertStringContainsString('name="setup_code"', $page->body);
+
+        // Canceling keeps the setup code valid so the legitimate owner can start again.
+        $firstSetup = $browser->submit($page, '/account/security/2fa/start', ['password' => self::PASSWORD, 'setup_code' => $setupCode]);
+        self::assertSame(200, $firstSetup->status);
+        self::assertSame(303, $browser->submit($firstSetup, '/account/security/2fa/cancel')->status);
+
+        $setup = $browser->submit(
+            $browser->get('/account/security'),
+            '/account/security/2fa/start',
+            ['password' => self::PASSWORD, 'setup_code' => $setupCode],
+        );
         $secret = $this->secretOn($setup);
         $browser->submit($setup, '/account/security/2fa/confirm', ['code' => Totp::code($secret, Totp::step(time()))]);
         self::assertSame(200, $browser->get('/admin')->status);
+        self::assertSame(0, $this->total('user_two_factor', 'enrollment_code_hash IS NOT NULL AND user_id = ?', [$this->userId(self::OWNER)]));
+    }
+
+    public function testFirstOwnerEnrollmentRejectsPasswordAloneAndLimitsSetupCodeAttempts(): void
+    {
+        $ownerId = $this->userId(self::OWNER);
+        $this->database()->executeStatement('DELETE FROM user_two_factor WHERE user_id = ?', [$ownerId]);
+        $setupCode = $this->application()->twoFactor()->issueEnrollmentCode($ownerId);
+
+        $attacker = $this->server->browser();
+        self::assertSame('/account/security', $attacker->signIn(self::OWNER, self::PASSWORD)->header('Location'));
+        $page = $attacker->get('/account/security');
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $refused = $attacker->submit($page, '/account/security/2fa/start', [
+                'password' => self::PASSWORD,
+                'setup_code' => 'AAAA-AAAA-AAAA-AAA' . (string) $attempt,
+            ]);
+            self::assertSame(422, $refused->status);
+            self::assertStringNotContainsString('<svg', $refused->body);
+        }
+
+        // After repeated failed attempts, even the real setup code is temporarily blocked.
+        $locked = $attacker->submit($attacker->get('/account/security'), '/account/security/2fa/start', [
+            'password' => self::PASSWORD,
+            'setup_code' => $setupCode,
+        ]);
+        self::assertSame(422, $locked->status);
+        self::assertStringContainsString('Muitas tentativas', $locked->body);
+        self::assertStringNotContainsString('<svg', $locked->body);
+    }
+
+    public function testAnotherSessionCannotConfirmOrCancelPendingEnrollment(): void
+    {
+        $sessionA = $this->signedIn(self::EDITOR);
+        $sessionB = $this->signedIn(self::EDITOR);
+
+        $setup = $sessionA->submit($sessionA->get('/account/security'), '/account/security/2fa/start', ['password' => self::PASSWORD]);
+        $secret = $this->secretOn($setup);
+
+        // Session B tries to cancel and confirm Session A's pending setup.
+        $sessionBPage = $sessionB->get('/account/security');
+        self::assertSame(303, $sessionB->post('/account/security/2fa/cancel', ['_token' => $sessionB->token($sessionBPage, '/logout')])->status);
+        $foreignConfirm = $sessionB->post('/account/security/2fa/confirm', [
+            '_token' => $sessionB->token($sessionBPage, '/logout'),
+            'code' => Totp::code($secret, Totp::step(time())),
+        ]);
+        self::assertSame(422, $foreignConfirm->status);
+        self::assertSame(0, $this->total('user_two_factor', 'user_id = ? AND secret IS NOT NULL', [$this->userId(self::EDITOR)]));
+
+        // Session A finishes its own setup normally.
+        $done = $sessionA->submit($setup, '/account/security/2fa/confirm', ['code' => Totp::code($secret, Totp::step(time()))]);
+        self::assertSame(200, $done->status, $done->body);
     }
 
     public function testAnOwnerCannotDisableTheSecondFactor(): void
@@ -290,6 +359,56 @@ final class TwoFactorTest extends HttpTestCase
         self::assertSame(422, $browser->submit($browser->get('/account'), '/account/password', $fields)->status);
         $done = $browser->submit($browser->get('/account'), '/account/password', $fields + ['code' => $this->authenticatorCode(self::OWNER)]);
         self::assertSame(303, $done->status, $done->body);
+    }
+
+    public function testFailedPasswordChangeDoesNotConsumeARecoveryCode(): void
+    {
+        $ownerId = $this->userId(self::OWNER);
+        $codes = $this->application()->twoFactor()->regenerateCodes($ownerId);
+        $browser = $this->signedIn(self::OWNER);
+        $new = 'synthetic-new-password-88';
+
+        // Wrong current password: the single-use recovery code must stay unused.
+        $wrongPassword = $browser->submit($browser->get('/account'), '/account/password', [
+            'current_password' => 'synthetic-wrong-password',
+            'new_password' => $new,
+            'new_password_confirmation' => $new,
+            'code' => $codes[0],
+        ]);
+        self::assertSame(422, $wrongPassword->status);
+        self::assertSame(0, $this->total('recovery_codes', 'user_id = ? AND used_at IS NOT NULL', [$ownerId]));
+
+        // Policy-failing new password: the recovery code must also stay unused.
+        $weakNew = $browser->submit($browser->get('/account'), '/account/password', [
+            'current_password' => self::PASSWORD,
+            'new_password' => 'short',
+            'new_password_confirmation' => 'short',
+            'code' => $codes[0],
+        ]);
+        self::assertSame(422, $weakNew->status);
+        self::assertSame(0, $this->total('recovery_codes', 'user_id = ? AND used_at IS NOT NULL', [$ownerId]));
+
+        // Valid attempt with that exact same recovery code succeeds and consumes it once.
+        $done = $browser->submit($browser->get('/account'), '/account/password', [
+            'current_password' => self::PASSWORD,
+            'new_password' => $new,
+            'new_password_confirmation' => $new,
+            'code' => $codes[0],
+        ]);
+        self::assertSame(303, $done->status, $done->body);
+        self::assertSame(1, $this->total('recovery_codes', 'user_id = ? AND used_at IS NOT NULL', [$ownerId]));
+    }
+
+    public function testAuthenticationAndAccountFormsSendNoStore(): void
+    {
+        $visitor = $this->server->browser();
+        self::assertStringContainsString('no-store', (string) $visitor->get('/login')->header('Cache-Control'));
+
+        $pending = $this->pending(self::OWNER);
+        self::assertStringContainsString('no-store', (string) $pending->get('/login/verify')->header('Cache-Control'));
+
+        $signedIn = $this->signedIn(self::OWNER);
+        self::assertStringContainsString('no-store', (string) $signedIn->get('/account')->header('Cache-Control'));
     }
 
     public function testEverySecurityFormNeedsTheCsrfToken(): void

@@ -12,8 +12,8 @@
 | SQL injection | Bound parameters; sort columns from an allowlist | code review |
 | Cross site scripting | Escaped output; CSP without inline script or style | `AuthorizationTest`, `RoutesTest` |
 | Exposure of internal files | Only `public/` is served | `ProductionTest`, `SecurityTest` |
-| Stolen password | Second factor, required for `owner`; no identity before it | `TwoFactorTest` |
-| Bypassing the second factor by address or old session | One middleware does authentication and second factor; the mark is bound to the credential version | `TwoFactorTest` |
+| Stolen password | Second factor, required for `owner`; no identity before it; first activation and operator resets require a one-time out-of-band setup code | `TwoFactorTest`, `AccountScriptsTest` |
+| Bypassing the second factor by address or old session | One middleware does authentication and second factor; the mark is bound to the credential version; pending setup is bound to the initiating session | `TwoFactorTest` |
 | Replaying or guessing codes | Each TOTP step and recovery code accepted once, atomically; limit per account | `TwoFactorTest`, `ConcurrencyTest`, `TotpTest` |
 | Database disclosure | Authenticator secrets and queued mail encrypted; codes and tokens only as digests | `TwoFactorTest`, `AccountSecurityTest`, `PasswordRecoveryTest` |
 | Finding accounts through password recovery | Same answer; delivery happens outside the request | `PasswordRecoveryTest` |
@@ -29,8 +29,8 @@
   or configure the web server to expose the real address. Forwarding headers are not trusted.
 - No check against breached passwords. No passkeys or other phishing resistant factor: a TOTP code can be
   relayed by a fake page.
-- The first configuration of a second factor is protected by the password only. Whoever has the password of a
-  required account that never configured it can do so. Configure it right after creating the account.
+- First-time two-step enrollment requires the initial setup code delivered out-of-band alongside provisioning (or
+  issued by `scripts/reset-two-factor.php`); optional roles self-enrolling without a pre-issued code rely on their password.
 - Someone with the password can spend the second factor attempts and lock that person out for one window.
 - Other sessions can be ended all at once, but are not listed one by one.
 - The web server access log records the first request of a recovery link, with the token. The token works once

@@ -89,6 +89,6 @@ final class SecondFactorController
         return $this->responder->view('pages.second-factor', [
             'token' => CsrfTokens::for($request)->issueToken(),
             'error' => $error,
-        ], $status);
+        ], $status)->withHeader('Cache-Control', 'no-store');
     }
 }

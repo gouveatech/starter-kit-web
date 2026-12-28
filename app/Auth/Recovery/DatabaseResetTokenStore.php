@@ -73,8 +73,8 @@ final class DatabaseResetTokenStore implements PasswordResetTokenStoreInterface
         }
         // Of two requests with the same token, only the one that deletes the row receives the identity.
         $deleted = $this->database->connection()->executeStatement(
-            'DELETE FROM password_resets WHERE token_digest = ? AND expires_at > ?',
-            [$tokenDigest, $now],
+            'DELETE FROM password_resets WHERE token_digest = ? AND context = ? AND expires_at > ?',
+            [$tokenDigest, $expectedContext, $now],
         );
 
         return $deleted === 1 ? $identity : null;

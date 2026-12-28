@@ -109,4 +109,33 @@ final class AccountSecurityTest extends TestCase
 
         return SecretBox::from($configuration);
     }
+
+    public function testEnrollmentCodeHashesAreVerifiedSafely(): void
+    {
+        $project = new \Tests\TemporaryProject();
+        $opened = null;
+        $twoFactor = null;
+        try {
+            $opened = \App\Console\Project::open($project->root, new \GouveaTech\Core\Environment\Environment($project->environment()));
+            $opened->migrate();
+            $accounts = $opened->accounts();
+            $tenant = $accounts->tenant('unit', 'Unit');
+            $userId = $accounts->createUser($tenant, 'Unit Owner', 'unit-owner@example.test', 'synthetic-password-42', 'owner');
+
+            $twoFactor = $opened->twoFactor();
+            $code = $twoFactor->issueEnrollmentCode($userId);
+            self::assertTrue($twoFactor->hasEnrollmentCode($userId));
+            self::assertTrue($twoFactor->verifyEnrollmentCode($userId, strtolower(str_replace('-', ' ', $code))));
+            self::assertFalse($twoFactor->verifyEnrollmentCode($userId, 'AAAA-AAAA-AAAA-AAAA'));
+
+            $this->expectException(\InvalidArgumentException::class);
+            $twoFactor->issueEnrollmentCode($userId, 'too-short');
+        } finally {
+            $twoFactor = null;
+            $accounts = null;
+            $opened = null;
+            gc_collect_cycles();
+            $project->remove();
+        }
+    }
 }

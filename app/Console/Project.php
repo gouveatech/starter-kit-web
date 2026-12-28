@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Console;
 
 use App\Accounts\Accounts;
+use App\Auth\Row;
+use App\Auth\TwoFactor\Policy;
 use App\Auth\TwoFactor\TwoFactor;
 use App\Auth\UserRepository;
 use App\Bootstrap\EnvironmentLoader;
@@ -78,20 +80,67 @@ final class Project
         return new TwoFactor($this->database(), SecretBox::from($this->configuration));
     }
 
-    /** Removes the second factor of an account and ends its sessions. False when there is no such account. */
+    public function policy(): Policy
+    {
+        return Policy::from(
+            $this->configuration->string('auth.two_factor_required_roles') ?? '',
+            array_keys(AppServiceProvider::roles($this->configuration)),
+        );
+    }
+
+    /** Removes the second factor of an account, ends its sessions and issues a new setup code. False if missing. */
     public function resetSecondFactor(string $email): bool
+    {
+        return $this->resetSecondFactorWithSetupCode($email) !== null;
+    }
+
+    public function resetSecondFactorWithSetupCode(string $email, #[\SensitiveParameter] ?string $plainCode = null): ?string
     {
         $database = $this->database();
         $users = new UserRepository($database);
         $user = $users->retrieveByCredentials($email, \App\Auth\User::CONTEXT);
         if ($user === null) {
-            return false;
+            return null;
         }
         $id = (int) $user->authenticationIdentifier();
-        $this->twoFactor()->disable($id);
+        $twoFactor = $this->twoFactor();
+        $twoFactor->disable($id);
         $users->advanceVersion($id);
 
-        return true;
+        return $twoFactor->issueEnrollmentCode($id, $plainCode);
+    }
+
+    /**
+     * Issues one-time setup codes for active accounts in required roles without 2FA or pending setup code.
+     *
+     * @return list<array{email: string, code: string}>
+     */
+    public function issueMissingRequiredEnrollmentCodes(): array
+    {
+        $policy = $this->policy();
+        $twoFactor = $this->twoFactor();
+        $rows = $this->database()->connection()->select(
+            'SELECT u.id, u.email, u.role, u.active '
+            . 'FROM users u LEFT JOIN user_two_factor tf ON tf.user_id = u.id '
+            . 'WHERE tf.user_id IS NULL OR (tf.secret IS NULL AND tf.enrollment_code_hash IS NULL) '
+            . 'ORDER BY u.id',
+        );
+        $issued = [];
+        foreach ($rows as $row) {
+            if (!Row::flag($row, 'active')) {
+                continue;
+            }
+            $role = Row::string($row, 'role');
+            if (!$policy->requires($role)) {
+                continue;
+            }
+            $issued[] = [
+                'email' => Row::string($row, 'email'),
+                'code' => $twoFactor->issueEnrollmentCode(Row::integer($row, 'id')),
+            ];
+        }
+
+        return $issued;
     }
 
     public function outbox(): Outbox

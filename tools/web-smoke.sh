@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Exercises an installed copy behind a real web server: static files, internal files and the account security flow.
-# Usage: web-smoke.sh http://host:port password   (owner@acme.example.test must exist and have no second factor)
+# Usage: web-smoke.sh http://host:port password [setup_code]   (owner@acme.example.test must exist and have no second factor)
 set -euo pipefail
 
 base="$1"
 password="$2"
+setup_code="${3:-}"
 work="$(mktemp -d)"
 jar="$work/cookies"
 trap 'rm -f -- "$work/cookies" "$work/body" "$work/headers"; rmdir -- "$work"' EXIT
@@ -47,8 +48,16 @@ expect 303 "$(request /admin)" "admin stays closed without the second factor"
 expect 200 "$(request /account/security)" "account security page"
 contains '^content-security-policy:' headers "content security policy"
 csrf="$(token)"
-expect 200 "$(request /account/security/2fa/start --data-urlencode "_token=$csrf" --data-urlencode "password=$password")" \
-    "second factor setup"
+if [ -n "$setup_code" ]; then
+    expect 422 "$(request /account/security/2fa/start --data-urlencode "_token=$csrf" --data-urlencode "password=$password")" \
+        "password alone is refused on first setup"
+    csrf="$(token)"
+    expect 200 "$(request /account/security/2fa/start --data-urlencode "_token=$csrf" --data-urlencode "password=$password" --data-urlencode "setup_code=$setup_code")" \
+        "second factor setup"
+else
+    expect 200 "$(request /account/security/2fa/start --data-urlencode "_token=$csrf" --data-urlencode "password=$password")" \
+        "second factor setup"
+fi
 contains '<svg' body "QR code drawn"
 contains '^cache-control: no-store' headers "setup page is not cached"
 

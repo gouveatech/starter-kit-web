@@ -54,10 +54,18 @@ final class AccountController
         ) {
             return $this->page($request, $user, 'Preencha os três campos e repita a nova senha.', 422);
         }
+        try {
+            $this->accounts->validateNewPassword($new);
+        } catch (InvalidArgumentException) {
+            return $this->page($request, $user, 'A nova senha não atende à política de senhas.', 422);
+        }
         // A stolen session must not be enough to guess the current password.
         $bucket = 'password|' . $user->id;
         if (!$this->limiter->acquire($bucket)) {
             return $this->page($request, $user, 'Muitas tentativas. Tente mais tarde.', 429);
+        }
+        if (!$this->accounts->verifyCurrentPassword($user, $current)) {
+            return $this->page($request, $user, 'A senha atual não confere.', 422);
         }
         $code = $body['code'] ?? null;
         if ($this->twoFactor->isEnabled($user->id)
@@ -65,13 +73,8 @@ final class AccountController
         ) {
             return $this->page($request, $user, 'Código inválido ou já utilizado.', 422);
         }
-        try {
-            $changed = $this->accounts->changePassword($user, $current, $new);
-        } catch (InvalidArgumentException) {
-            return $this->page($request, $user, 'A nova senha não atende à política de senhas.', 422);
-        }
-        if (!$changed) {
-            return $this->page($request, $user, 'A senha atual não confere.', 422);
+        if (!$this->accounts->replaceValidatedPassword($user, $new)) {
+            return $this->page($request, $user, 'A conta foi atualizada em outra sessão. Entre novamente.', 422);
         }
         $this->limiter->reset($bucket);
         $this->authentication->logout(CsrfTokens::session($request));
@@ -101,6 +104,6 @@ final class AccountController
             'role' => $user->role,
             'twoFactor' => $this->twoFactor->isEnabled($user->id),
             'error' => $error,
-        ], $status);
+        ], $status)->withHeader('Cache-Control', 'no-store');
     }
 }

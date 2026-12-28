@@ -7,9 +7,9 @@ Two step verification, recovery codes, password recovery and sessions: how they 
 TOTP (RFC 6238: SHA-1, 6 digits, 30 seconds), compatible with Google Authenticator, Microsoft Authenticator and
 other authenticator applications. It is configured in `/account/security`:
 
-1. Confirm the password (and a current code, when replacing an authenticator).
+1. Confirm the password (and a one-time setup code printed by `scripts/create-user.php`, `scripts/reset-two-factor.php` or `scripts/upgrade.php` on initial setup for required accounts; or a current code when replacing an authenticator).
 2. Read the QR code, or type the key shown below it. The QR code is drawn by the application.
-3. Enter the first code. Only then is two step verification on. The key is never shown again.
+3. Enter the first code. Only then is two step verification on. The key is never shown again and the setup session is bound to the browser that began it.
 4. Keep the ten recovery codes shown once.
 
 At sign in, a right password opens only a pending challenge (5 minutes, `AUTH_CHALLENGE_SECONDS`). No identity is
@@ -39,8 +39,8 @@ identity by another channel:
 php scripts/reset-two-factor.php --email=ana@acme.example
 ```
 
-It removes the second factor and the codes and ends the sessions of the account. A required role configures a new
-one at the next sign in.
+It removes the second factor and the codes, ends the sessions of the account, and prints a fresh one-time setup
+code required to register a new authenticator.
 
 ## Password recovery
 

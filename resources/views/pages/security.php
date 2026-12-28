@@ -8,18 +8,23 @@ $token = $context->text(is_string($token) ? $token : '');
 $error = $context->get('error');
 $enabled = $context->get('enabled') === true;
 $required = $context->get('required') === true;
+$needsSetupCode = $context->get('needsSetupCode') === true;
+$hasSetupCode = $context->get('hasSetupCode') === true;
 $remaining = $context->get('remaining');
 $remaining = is_int($remaining) ? $remaining : 0;
 $context->section('title', 'Segurança da conta');
 
 // The fields that confirm a sensitive change; ids are unique per form.
-$confirmation = static function (string $form) use ($token, $enabled): void {
+$confirmation = static function (string $form, bool $askSetupCode = false) use ($token, $enabled): void {
     echo '<input type="hidden" name="_token" value="' . $token . '">';
     echo '<label for="' . $form . '-password">Sua senha</label>';
     echo '<input id="' . $form . '-password" name="password" type="password" autocomplete="current-password" required>';
     if ($enabled) {
         echo '<label for="' . $form . '-code">Código do autenticador ou de recuperação</label>';
         echo '<input id="' . $form . '-code" name="code" type="text" autocomplete="one-time-code" maxlength="32" required>';
+    } elseif ($askSetupCode) {
+        echo '<label for="' . $form . '-setup-code">Código de ativação inicial</label>';
+        echo '<input id="' . $form . '-setup-code" name="setup_code" type="text" autocomplete="one-time-code" maxlength="32" required>';
     }
 };
 ?>
@@ -34,10 +39,14 @@ $confirmation = static function (string $form) use ($token, $enabled): void {
 
 <h2>Verificação em duas etapas</h2>
 <p>Estado: <strong><?= $enabled ? 'ativada' : 'desativada' ?></strong><?= $enabled ? " · códigos de recuperação disponíveis: {$remaining}" : '' ?></p>
+<?php if ($needsSetupCode && !$hasSetupCode) : ?>
+<p class="notice" role="status">Peça ao administrador um código de ativação inicial (<code>scripts/reset-two-factor.php</code>) para vincular o autenticador.</p>
+<?php else : ?>
 <form method="post" action="/account/security/2fa/start">
-    <?php $confirmation('start'); ?>
+    <?php $confirmation('start', $needsSetupCode); ?>
     <button type="submit"><?= $enabled ? 'Trocar o autenticador' : 'Ativar' ?></button>
 </form>
+<?php endif; ?>
 
 <?php if ($enabled) : ?>
 <h2>Códigos de recuperação</h2>

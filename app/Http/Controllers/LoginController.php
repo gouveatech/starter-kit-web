@@ -86,6 +86,6 @@ final class LoginController
         return $this->responder->view('pages.login', [
             'token' => CsrfTokens::for($request)->issueToken(),
             'error' => $error,
-        ], $status);
+        ], $status)->withHeader('Cache-Control', 'no-store');
     }
 }

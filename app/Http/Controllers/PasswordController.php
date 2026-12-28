@@ -86,7 +86,9 @@ final class PasswordController
         $new = is_array($body) ? ($body['new_password'] ?? null) : null;
         $confirmation = is_array($body) ? ($body['new_password_confirmation'] ?? null) : null;
         $minimum = $this->configuration->integer('auth.minimum_password_length') ?? 12;
-        if (!is_string($new) || $new !== $confirmation || strlen($new) < $minimum || strlen($new) > 72) {
+        if (!is_string($new) || $new !== $confirmation || strlen($new) < $minimum || strlen($new) > 72
+            || str_contains($new, "\0")
+        ) {
             return $this->resetPage($request, true, "Repita a mesma senha, com {$minimum} a 72 caracteres.", 422);
         }
         $changed = $this->recovery->complete($token, $new, User::CONTEXT);
