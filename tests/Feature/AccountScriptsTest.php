@@ -75,12 +75,22 @@ final class AccountScriptsTest extends HttpTestCase
     {
         $project = new TemporaryProject();
         try {
-            $project->write('.env', "APP_ENV=local\nAUTH_RATE_LIMIT_KEY=synthetic-test-key-0123456789abcdef\nAPP_ENCRYPTION_KEY=\"\"\n");
+            $lines = [
+                'APP_ENV=local',
+                'AUTH_RATE_LIMIT_KEY=synthetic-test-key-0123456789abcdef',
+                'APP_ENCRYPTION_KEY=""',
+            ];
+            foreach ($project->environment() as $name => $value) {
+                if (str_starts_with($name, 'DB_')) {
+                    $lines[] = $name . '="' . $value . '"';
+                }
+            }
+            $project->write('.env', implode("\n", $lines) . "\n");
+            $project->migrate();
             $opened = \App\Console\Project::open(
                 $project->root,
                 new \GouveaTech\Core\Environment\Environment($project->environment()),
             );
-            $opened->migrate();
             $accounts = $opened->accounts();
             $tenant = $accounts->tenant('legacy', 'Legacy');
             $accounts->createUser($tenant, 'Legacy Owner', 'legacy@example.test', self::PASSWORD, 'owner');
