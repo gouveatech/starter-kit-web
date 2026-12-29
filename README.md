@@ -4,7 +4,7 @@ Starting point for a web or SaaS application in PHP, built with the published Go
 two step verification, password recovery,
 secure sessions, roles and permissions, several tenants, an admin area, a database and automated tests.
 
-> **Version 0.1.0.** First stable release. Source-available: see [License](#license).
+> **Version 0.2.0.** Source-available: see [License](#license).
 
 ## What you get
 
@@ -184,7 +184,7 @@ dependencies, modules, routes and commands of the application:
 php vendor/bin/gouveatech-mcp --project-root=.
 ```
 
-See [docs/DEVTOOLS-MCP.md](docs/DEVTOOLS-MCP.md). It is not in the `0.1.0` release.
+See [docs/DEVTOOLS-MCP.md](docs/DEVTOOLS-MCP.md).
 
 ## Known limitations
 

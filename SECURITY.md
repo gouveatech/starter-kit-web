@@ -4,7 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 0.1.x | Yes |
+| 0.2.x | Yes |
+| 0.1.x | No: move to 0.2 |
 
 A fix reaches new projects through a new release. A project already created is an independent copy: update its
 libraries with Composer and compare its own files with the release notes.

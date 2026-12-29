@@ -4,11 +4,11 @@
 [Model Context Protocol](https://modelcontextprotocol.io) server. An MCP client, such as a coding agent, starts it
 and asks it about the structure of your application.
 
-It is a development dependency of the kit on the `main` branch. The `0.1.0` release does not include it.
+It is a development dependency of the kit since 0.2.0.
 
 ## Install
 
-A project that has this version of the kit gets it with `composer install`. In a project created from `0.1.0`:
+A project created from 0.2.0 or later gets it with `composer install`. In a project created from `0.1.0`:
 
 ```sh
 composer require --dev gouveatech/devtools-mcp:^0.1.0

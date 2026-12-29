@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-29
 
 - `gouveatech/devtools-mcp` as a development dependency, with its documentation in `docs/DEVTOOLS-MCP.md` and tests
-  that run it over stdio.
+  that run it over stdio. A production install (`composer install --no-dev`) does not include it.
+
+No change to the application, the configuration or the database. A project created from 0.1.0 gets the server with
+`composer require --dev gouveatech/devtools-mcp:^0.1.0`.
 
 ## 0.1.0 — 2026-12-29
 
