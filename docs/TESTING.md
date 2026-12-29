@@ -1,5 +1,7 @@
 # Testing
 
+The `tools/` scripts and the workflows exist only in the repository, not in a project made by `composer create-project`.
+
 ```sh
 composer check                                 # metadata, lint, PHPUnit, PHPStan max, audit
 php tools/consumer-check.php /path/to/composer.phar

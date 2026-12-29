@@ -4,8 +4,7 @@ Starting point for a web or SaaS application in PHP, built with the published Go
 two step verification, password recovery,
 secure sessions, roles and permissions, several tenants, an admin area, a database and automated tests.
 
-> **Status: candidate, not released.** This repository is private. No licence is granted yet, there is no release
-> and the package is not on Packagist.
+> **Version 0.1.0.** First stable release. Source-available: see [License](#license).
 
 ## What you get
 
@@ -31,15 +30,14 @@ or `pdo_pgsql`), and Composer 2.
 
 ## Install
 
-With access to the repository:
-
 ```sh
-git clone https://github.com/gouveatech/starter-kit-web.git my-application
+composer create-project gouveatech/starter-kit-web my-application
 cd my-application
-composer install
-php scripts/create-env.php
 php scripts/migrate.php
 ```
+
+Composer installs the locked dependencies and runs `scripts/create-env.php`. The result is your own project: change
+it freely, and compare it with the notes of later releases when you want their fixes.
 
 `create-env.php` copies `.env.example` to `.env` and writes new random `AUTH_RATE_LIMIT_KEY` and
 `APP_ENCRYPTION_KEY`. It never replaces
@@ -172,8 +170,26 @@ The process that runs PHP needs write access to `storage/`. Use HTTPS: the sessi
 
 ```sh
 composer check
-php tools/consumer-check.php /path/to/composer.phar
 ```
 
 See [docs/TESTING.md](docs/TESTING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
 [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
+
+## Known limitations
+
+- Password recovery was tested with the file transport and simulated failures, not against a real SMTP server.
+- The QR code was checked as an image and by its `otpauth://` address, not scanned with a phone.
+- One HTTP test run on PHP 8.2 with the JIT on answered 500 with an error that points to the PHP interpreter. The
+  cause is not proven and it did not happen again; see [docs/TESTING.md](docs/TESTING.md).
+- Two step verification is TOTP, which a real time phishing page can relay. There are no passkeys.
+- Behind a reverse proxy, the attempt limit by address needs the real client address in `REMOTE_ADDR`.
+
+## License
+
+Source-available under the MIT License, Commons Clause 1.0 and the GouveaTech Commercial Integration and
+Attribution Addendum 1.0. It permits free use, modification and integration into commercial software and SaaS,
+including an application built from this kit that has substantial functionality of its own, and restricts selling or
+hosting the kit itself or a substantially equivalent derivative. This is not an OSI-approved open source license.
+The text in [LICENSE](LICENSE) is the one that applies.
+
+Copyright (c) 2026 Angelo Gouvêa Alves da Silva. Licensor: GouveaTech.

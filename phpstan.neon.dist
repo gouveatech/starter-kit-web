@@ -13,6 +13,5 @@ parameters:
         - routes
         - scripts
         - tests
-        - tools
     tmpDir: .phpstan-cache
     reportUnmatchedIgnoredErrors: true

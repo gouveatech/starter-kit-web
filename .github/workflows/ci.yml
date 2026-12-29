@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v0.1.0']
   pull_request:
 
 # setup-php turns the JIT on; PHP ships with it off. See docs/TESTING.md.
@@ -35,6 +36,8 @@ jobs:
           tools: composer:v2
       - run: composer install --no-interaction --no-progress
       - run: composer check
+      # The CI scripts are not part of the distributed project, so its configuration does not list them.
+      - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G app bootstrap config database public resources routes scripts tests tools
 
   database:
     name: ${{ matrix.driver }}

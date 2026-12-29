@@ -2,7 +2,7 @@
     "name": "gouveatech/starter-kit-web",
     "description": "Web and SaaS starter kit built with the GouveaTech PHP libraries: sign in, sessions, roles, tenants, admin area and persistence.",
     "type": "project",
-    "license": "proprietary",
+    "license": "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)",
     "keywords": [
         "gouveatech",
         "starter-kit",
@@ -15,10 +15,15 @@
     "homepage": "https://github.com/gouveatech/starter-kit-web",
     "authors": [
         {
-            "name": "Angelo Gouvea",
-            "homepage": "https://gouveatech.com.br"
+            "name": "Angelo Gouvêa Alves da Silva",
+            "homepage": "https://gouveatech.dev.br"
         }
     ],
+    "support": {
+        "issues": "https://github.com/gouveatech/starter-kit-web/issues",
+        "source": "https://github.com/gouveatech/starter-kit-web",
+        "security": "https://github.com/gouveatech/starter-kit-web/security/policy"
+    },
     "require": {
         "php": ">=8.1 <8.6",
         "ext-mbstring": "*",
