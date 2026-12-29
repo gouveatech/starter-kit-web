@@ -1,0 +1,44 @@
+name: Diagnose intermittent 500
+
+on:
+  push:
+    branches: ['diag/**']
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    name: PHP ${{ matrix.php }} opcache=${{ matrix.opcache }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2']
+        opcache: ['1', '0']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, openssl, curl, dom, pdo_sqlite, zip
+          ini-values: opcache.enable=${{ matrix.opcache }}
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --no-progress
+      - run: php -i | grep -E '^(opcache\.(enable|jit|jit_buffer_size|file_update_protection|revalidate_freq|validate_timestamps) )|^PHP Version' || true
+      - name: Repeat the HTTP tests
+        run: |
+          failures=0
+          end=$(( $(date +%s) + 1100 ))
+          round=0
+          while [ $(date +%s) -lt $end ]; do
+            round=$((round+1))
+            if ! vendor/bin/phpunit --filter 'PasswordRecoveryTest|TwoFactorTest|AuthenticationTest' > round.log 2>&1; then
+              failures=$((failures+1))
+              echo "=== round $round failed ==="
+              grep -E 'must be of type|Segmentation|corrupted|Failed asserting|^[0-9]+\) ' round.log | head -12
+            fi
+          done
+          echo "RESULT opcache=${{ matrix.opcache }} rounds=$round failed=$failures"
