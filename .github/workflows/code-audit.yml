@@ -1,0 +1,180 @@
+name: I3 Code Audit
+
+on:
+  push:
+    branches: [main, mission/GT-FRAMEWORK-110-code-audit]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit the Starter Kit and retain safe evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+      - name: Audit source and Git metadata
+        id: audit
+        uses: gouveatech/gouveatech-code-audit@5fd530c67ee46c16ed6e120c035c1bba04370e11
+        with:
+          config: .github/gtaudit-policy.json
+          fail-on: high
+          lang: en
+          reproducible: 'true'
+          git-range: HEAD
+      - name: Enforce the source threshold and verify the checkout
+        shell: bash
+        env:
+          REPORT_DIR: ${{ steps.audit.outputs.report-directory }}
+        run: |
+          test -z "$(git status --porcelain --untracked-files=all)" || exit 2
+          python -I - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          try:
+              directory = Path(os.environ["REPORT_DIR"])
+              source = json.loads((directory / "source.json").read_bytes())
+              metadata = json.loads((directory / "git-meta.json").read_bytes())
+              counts = source["summary"]["by_severity"]
+              blocked = any(counts[level] > 0 for level in ("low", "medium", "high", "critical"))
+              if not metadata["policy_configured"] or metadata["commits_checked"] < 1:
+                  raise ValueError
+          except (OSError, ValueError, KeyError, TypeError):
+              print("Audit evidence is missing or invalid.")
+              raise SystemExit(2)
+          if blocked:
+              print("Source findings reached the low threshold. See the sanitized reports.")
+              raise SystemExit(1)
+          PY
+      - name: Remove source and commit excerpts from retained reports
+        if: ${{ !cancelled() && steps.audit.outputs.report-directory != '' }}
+        shell: bash
+        env:
+          REPORT_DIR: ${{ steps.audit.outputs.report-directory }}
+        run: |
+          python -I - <<'PY'
+          import json
+          import os
+          import tempfile
+          from pathlib import Path
+
+          destination = Path(tempfile.mkdtemp(prefix="i3-audit-", dir=os.environ["RUNNER_TEMP"]))
+          for name in ("source.json", "git-meta.json"):
+              path = Path(os.environ["REPORT_DIR"]) / name
+              if not path.is_file():
+                  continue
+              report = json.loads(path.read_bytes())
+              public_fields = ("tool", "version", "mode", "fail_on", "exit_code", "summary",
+                               "files_scanned", "commits_checked", "policy_configured")
+              safe = {key: report[key] for key in public_fields if key in report}
+              coordinates = ("path", "line", "column", "severity", "kind", "suppressed")
+              safe["findings"] = [{key: finding[key] for key in coordinates}
+                                  for finding in report["findings"]]
+              (destination / name).write_bytes((json.dumps(safe, sort_keys=True, indent=2) + "\n").encode())
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write(f"I3_AUDIT_ARTIFACT={destination}\n")
+          PY
+      - name: Upload sanitized audit evidence
+        if: ${{ !cancelled() && env.I3_AUDIT_ARTIFACT != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: i3-code-audit
+          path: ${{ env.I3_AUDIT_ARTIFACT }}/*.json
+          if-no-files-found: ignore
+
+  contract:
+    name: Prove audit outcomes and reproducibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+      - name: Initialize a synthetic Git project
+        shell: bash
+        run: |
+          mkdir audit-fixture
+          cd audit-fixture
+          git init --quiet
+          printf '%s\n' '{"git":{"allowed_identities":["fixture@example.invalid"]}}' > .gtaudit.json
+          printf '%s\n' '<?php' > app.php
+          git add -- .gtaudit.json app.php
+          git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm 'Clean fixture'
+      - name: Audit the clean fixture
+        id: clean
+        uses: gouveatech/gouveatech-code-audit@5fd530c67ee46c16ed6e120c035c1bba04370e11
+        with:
+          directory: audit-fixture
+          git-range: HEAD
+      - name: Introduce synthetic source and authorship findings
+        shell: bash
+        working-directory: audit-fixture
+        run: |
+          python -c "from pathlib import Path; Path('app.php').write_text('<?php\n' + chr(36) + 'fixtureMarker' + chr(0x200b) + ' = 1;\n', encoding='utf-8')"
+          git add -- app.php
+          git -c user.name=Outsider -c user.email=outside@example.invalid commit -qm 'Negative fixture'
+      - name: Reject source and Git findings
+        id: findings
+        continue-on-error: true
+        uses: gouveatech/gouveatech-code-audit@5fd530c67ee46c16ed6e120c035c1bba04370e11
+        with:
+          directory: audit-fixture
+          git-range: HEAD
+      - name: Repeat the same negative audit
+        id: repeat
+        continue-on-error: true
+        uses: gouveatech/gouveatech-code-audit@5fd530c67ee46c16ed6e120c035c1bba04370e11
+        with:
+          directory: audit-fixture
+          git-range: HEAD
+      - name: Reject invalid configuration
+        id: invalid
+        continue-on-error: true
+        uses: gouveatech/gouveatech-code-audit@5fd530c67ee46c16ed6e120c035c1bba04370e11
+        with:
+          directory: audit-fixture
+          git-range: HEAD
+          config: missing.json
+      - name: Verify results and checkout integrity
+        shell: bash
+        env:
+          CLEAN_EXIT: ${{ steps.clean.outputs.exit-code }}
+          FINDINGS_EXIT: ${{ steps.findings.outputs.exit-code }}
+          REPEAT_EXIT: ${{ steps.repeat.outputs.exit-code }}
+          INVALID_EXIT: ${{ steps.invalid.outputs.exit-code }}
+          OUTCOMES: ${{ steps.findings.outcome }} ${{ steps.repeat.outcome }} ${{ steps.invalid.outcome }}
+          FIRST: ${{ steps.findings.outputs.report-directory }}
+          SECOND: ${{ steps.repeat.outputs.report-directory }}
+        run: |
+          test "$OUTCOMES" = 'failure failure failure'
+          test "$CLEAN_EXIT $FINDINGS_EXIT $REPEAT_EXIT $INVALID_EXIT" = '0 1 1 2'
+          cmp "$FIRST/source.json" "$SECOND/source.json"
+          cmp "$FIRST/git-meta.json" "$SECOND/git-meta.json"
+          test -z "$(git -C audit-fixture status --porcelain --untracked-files=all)"
+          python -I - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          first = Path(os.environ["FIRST"])
+          source = json.loads((first / "source.json").read_bytes())
+          metadata = json.loads((first / "git-meta.json").read_bytes())
+          assert source["exit_code"] == metadata["exit_code"] == 1
+          assert any(f["kind"] == "zero_width" for f in source["findings"])
+          assert {f["kind"] for f in metadata["findings"]} == {"unexpected_author", "unexpected_committer"}
+          PY
