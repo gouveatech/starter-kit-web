@@ -50,6 +50,17 @@ final class AccountScriptsTest extends HttpTestCase
         self::assertMatchesRegularExpression('/^Two-factor setup code \(shown only now\): [A-Z2-7-]+$/m', $output);
     }
 
+    public function testAnUnusableSetupCodeCreatesNoAccount(): void
+    {
+        $arguments = ['--tenant=acme', '--email=new-owner@acme.example.test', '--name=New Owner', '--role=owner'];
+        [$status, $output] = $this->script($this->server->project, 'create-user.php', $arguments, true, [
+            'APP_2FA_SETUP_CODE' => 'abc',
+        ]);
+        self::assertNotSame(0, $status, $output);
+        self::assertSame(0, $this->total('users', 'email = ?', ['new-owner@acme.example.test']));
+        self::assertSame(0, $this->total('tenants', 'slug = ?', ['acme']));
+    }
+
     public function testUpgradingAddsTheKeyOnceAndKeepsTheRest(): void
     {
         $project = new TemporaryProject();
@@ -116,10 +127,17 @@ final class AccountScriptsTest extends HttpTestCase
 
     /**
      * @param list<string> $arguments
+     * @param array<string, string> $extra
+     *
      * @return array{int, string}
      */
-    private function script(TemporaryProject $project, string $script, array $arguments, bool $withSettings = true): array
-    {
+    private function script(
+        TemporaryProject $project,
+        string $script,
+        array $arguments,
+        bool $withSettings = true,
+        array $extra = [],
+    ): array {
         $log = $project->root . '/script.log';
         // Without settings, the script reads only the .env of the copy.
         $environment = array_filter(
@@ -130,6 +148,7 @@ final class AccountScriptsTest extends HttpTestCase
         if ($withSettings) {
             $environment = $project->environment() + $environment;
         }
+        $environment = $extra + $environment;
         $process = proc_open(
             [PHP_BINARY, 'scripts/' . $script, ...$arguments],
             [1 => ['file', $log, 'w'], 2 => ['file', $log, 'a']],

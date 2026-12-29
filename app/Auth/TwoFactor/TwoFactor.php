@@ -63,6 +63,11 @@ final class TwoFactor
         return $code;
     }
 
+    public static function acceptsEnrollmentCode(#[\SensitiveParameter] string $code): bool
+    {
+        return self::enrollmentDigest($code) !== null;
+    }
+
     public function hasEnrollmentCode(int $userId): bool
     {
         return $this->enrollmentHash($userId) !== null;
