@@ -87,6 +87,11 @@ try {
         $environment,
     );
     check(!is_dir($app . '/vendor/phpunit') && is_dir($app . '/vendor/gouveatech/admin'), 'production dependencies only');
+    check(
+        !is_dir($app . '/vendor/gouveatech/devtools-mcp') && !is_dir($app . '/vendor/gouveatech/mcp-server')
+            && !file_exists($app . '/vendor/bin/gouveatech-mcp'),
+        'no development MCP server in production',
+    );
     $installed = json_decode((string) file_get_contents($app . '/vendor/composer/installed.json'), true, 512, JSON_THROW_ON_ERROR);
     $packages = is_array($installed) && is_array($installed['packages'] ?? null) ? $installed['packages'] : [];
     check($packages !== [], 'installed packages listed');

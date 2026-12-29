@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3e91392c964db24e6d5f3b7c63559b64",
+    "content-hash": "bf081310afd52cbb50490394e6e21eb2",
     "packages": [
         {
             "name": "gouveatech/admin",
@@ -1949,6 +1949,121 @@
         }
     ],
     "packages-dev": [
+        {
+            "name": "gouveatech/devtools-mcp",
+            "version": "v0.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/gouveatech/devtools-mcp.git",
+                "reference": "80d069a49e0b2c2196aa2419e59b2062721097fa"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/gouveatech/devtools-mcp/zipball/80d069a49e0b2c2196aa2419e59b2062721097fa",
+                "reference": "80d069a49e0b2c2196aa2419e59b2062721097fa",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "ext-tokenizer": "*",
+                "gouveatech/mcp-server": "^0.1.0",
+                "php": ">=8.1 <8.6"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.5.62 || ^11.5.50 || ^12.5.22"
+            },
+            "bin": [
+                "bin/gouveatech-mcp"
+            ],
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "GouveaTech\\DevToolsMcp\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)"
+            ],
+            "authors": [
+                {
+                    "name": "Angelo Gouvêa Alves da Silva",
+                    "homepage": "https://github.com/gouveatech"
+                }
+            ],
+            "description": "Servidor MCP (Model Context Protocol) somente leitura em PHP para inspeção de projetos do ecossistema GouveaTech.",
+            "homepage": "https://github.com/gouveatech/devtools-mcp",
+            "keywords": [
+                "Devtools",
+                "GouveaTech",
+                "inspection",
+                "mcp",
+                "php",
+                "stdio"
+            ],
+            "support": {
+                "issues": "https://github.com/gouveatech/devtools-mcp/issues",
+                "security": "https://github.com/gouveatech/devtools-mcp/security/policy",
+                "source": "https://github.com/gouveatech/devtools-mcp"
+            },
+            "time": "2026-12-29T16:10:09+00:00"
+        },
+        {
+            "name": "gouveatech/mcp-server",
+            "version": "v0.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/gouveatech/mcp-server.git",
+                "reference": "582ea8fb2ad6fe3bb1c8d4e3785cc26bc3f4ce00"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/gouveatech/mcp-server/zipball/582ea8fb2ad6fe3bb1c8d4e3785cc26bc3f4ce00",
+                "reference": "582ea8fb2ad6fe3bb1c8d4e3785cc26bc3f4ce00",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "php": ">=8.1 <8.6"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.5.62 || ^11.5.50 || ^12.5.22"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "GouveaTech\\McpServer\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)"
+            ],
+            "authors": [
+                {
+                    "name": "Angelo Gouvêa Alves da Silva",
+                    "homepage": "https://github.com/gouveatech"
+                }
+            ],
+            "description": "Servidor MCP (Model Context Protocol) reutilizável em PHP puro, com contratos estáveis de protocolo, transporte stdio, registro e validação de ferramentas.",
+            "homepage": "https://github.com/gouveatech/mcp-server",
+            "keywords": [
+                "GouveaTech",
+                "json-rpc",
+                "mcp",
+                "mcp-server",
+                "php",
+                "stdio"
+            ],
+            "support": {
+                "issues": "https://github.com/gouveatech/mcp-server/issues",
+                "security": "https://github.com/gouveatech/mcp-server/security/policy",
+                "source": "https://github.com/gouveatech/mcp-server"
+            },
+            "time": "2026-12-29T15:50:25+00:00"
+        },
         {
             "name": "gouveatech/testing",
             "version": "v0.2.0",

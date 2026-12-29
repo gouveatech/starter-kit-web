@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `gouveatech/devtools-mcp` as a development dependency, with its documentation in `docs/DEVTOOLS-MCP.md` and tests
+  that run it over stdio.
+
 ## 0.1.0 — 2026-12-29
 
 First public release: sign in and out, sessions, profile and password change, roles and permissions, tenants,

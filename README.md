@@ -175,6 +175,17 @@ composer check
 See [docs/TESTING.md](docs/TESTING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
 [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
 
+## Coding agents
+
+The development dependencies include the GouveaTech DevTools MCP, a read only server that tells an MCP client the
+dependencies, modules, routes and commands of the application:
+
+```sh
+php vendor/bin/gouveatech-mcp --project-root=.
+```
+
+See [docs/DEVTOOLS-MCP.md](docs/DEVTOOLS-MCP.md). It is not in the `0.1.0` release.
+
 ## Known limitations
 
 - Password recovery was tested with the file transport and simulated failures, not against a real SMTP server.

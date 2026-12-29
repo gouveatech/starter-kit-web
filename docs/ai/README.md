@@ -6,3 +6,4 @@
 - Every POST route has `csrf()` (Admin routes check it themselves).
 - Never read the tenant, the role or the user id from input.
 - Run `composer check` before proposing a change.
+- The DevTools MCP (`docs/DEVTOOLS-MCP.md`) answers what the application has, without running it.
