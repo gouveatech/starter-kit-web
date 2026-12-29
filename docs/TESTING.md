@@ -29,3 +29,13 @@ bash tools/nginx-check.sh
 
 To add a test with accounts in two tenants, extend `Tests\HttpTestCase`. Its `signedIn()` already completes the
 second factor of the owners.
+
+## JIT
+
+CI runs with OPcache on and the JIT off (`opcache.jit=disable`), which is how PHP ships; `setup-php` would turn it on.
+
+With the JIT on, an HTTP test on PHP 8.2.37 once answered 500 with a `TypeError` whose expected type name was empty
+(`must be of type , Nyholm\Psr7\ServerRequest given`), although that class implements the required interface. This
+points to a fault in the interpreter, not in the application. The JIT as the trigger is not proven: 22 repeated rounds
+of the sign in, two step and recovery tests with the same settings did not fail again. Keep the JIT off in production
+unless the application was tested with it.

@@ -4,8 +4,8 @@ Starting point for a web or SaaS application in PHP, built with the published Go
 two step verification, password recovery,
 secure sessions, roles and permissions, several tenants, an admin area, a database and automated tests.
 
-> **Status: candidate, not released.** This repository is private while the GouveaTech licensing policy is being
-> decided. No licence is granted, there is no release and the package is not on Packagist.
+> **Status: candidate, not released.** This repository is private. No licence is granted yet, there is no release
+> and the package is not on Packagist.
 
 ## What you get
 
